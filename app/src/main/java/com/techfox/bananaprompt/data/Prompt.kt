@@ -1,0 +1,14 @@
+package com.techfox.bananaprompt.data
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class Prompt(
+    val id: String,
+    val title: String,
+    val promptText: String,
+    val previewImage: String,
+    val createdDate: String = "",
+    val copyCount: Int = 0,
+    val backgroundAlignmentY: Float? = null
+)
