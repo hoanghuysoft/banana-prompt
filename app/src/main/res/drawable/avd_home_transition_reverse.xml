@@ -1,6 +1,6 @@
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:drawable="@drawable/ic_home_solid">
     <target
-        android:name="home_path"
+        android:name="home_fill"
         android:animation="@animator/morph_home_inactive" />
 </animated-vector>

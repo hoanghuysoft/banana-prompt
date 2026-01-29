@@ -3,8 +3,15 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
+    <!-- Outline path (always visible) -->
     <path
-        android:name="home_path"
+        android:name="home_outline"
         android:fillColor="@android:color/white"
-        android:pathData="M10,20v-6h4v6h5v-8h3L12,3L2,12h3v8z"/>
+        android:pathData="M12,5.69L17,10.19V18H15V12H9V18H7V10.19L12,5.69M12,3L2,12H5V20H11V14H13V20H19V12H22L12,3Z"/>
+    <!-- Fill overlay (fully visible for solid state) -->
+    <path
+        android:name="home_fill"
+        android:fillColor="@android:color/white"
+        android:fillAlpha="1"
+        android:pathData="M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z"/>
 </vector>
