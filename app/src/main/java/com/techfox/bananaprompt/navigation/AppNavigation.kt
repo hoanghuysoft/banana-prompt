@@ -140,7 +140,7 @@ fun AppNavHost(
                     slideOutHorizontally(targetOffsetX = { 300 }) + fadeOut()
                 }
             ) { backStackEntry ->
-                onNavigationVisibilityChanged(true) // Hide navigation for detail screen
+                onNavigationVisibilityChanged(false) // Hide navigation for detail screen
                 val promptId = backStackEntry.arguments?.getString("promptId")
                 PromptDetailScreen(
                     navController = navController,
