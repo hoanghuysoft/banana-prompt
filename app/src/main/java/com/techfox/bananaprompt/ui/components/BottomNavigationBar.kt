@@ -1,56 +1,71 @@
 package com.techfox.bananaprompt.ui.components
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddCircle
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Settings
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.graphics.ExperimentalAnimationGraphicsApi
+import androidx.compose.animation.graphics.res.animatedVectorResource
+import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
+import androidx.compose.animation.graphics.vector.AnimatedImageVector
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
+import com.techfox.bananaprompt.R
 import com.techfox.bananaprompt.navigation.Screen
 
 data class BottomNavItem(
     val label: String,
-    val icon: ImageVector,
+    @DrawableRes val avdIconRes: Int,
     val screen: Screen
 )
 
+@OptIn(ExperimentalAnimationGraphicsApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AppBottomNavigationBar(navController: NavController) {
     val items = listOf(
-        BottomNavItem("Home", Icons.Filled.Home, Screen.Home),
-        BottomNavItem("Editor", Icons.Filled.AddCircle, Screen.AddPrompt),
-        BottomNavItem("Settings", Icons.Filled.Settings, Screen.Settings)
+        BottomNavItem("Home", R.drawable.avd_home_transition, Screen.Home),
+        BottomNavItem("Editor", R.drawable.avd_add_transition, Screen.AddPrompt),
+        BottomNavItem("Settings", R.drawable.avd_settings_transition, Screen.Settings)
     )
 
+    // You can also use HorizontalFloatingToolbar here for a more "Expressive" floating look
+    // But strictly speaking, NavigationBar is still the standard for main tabs.
     NavigationBar {
         val navBackStackEntry by navController.currentBackStackEntryAsState()
         val currentRoute = navBackStackEntry?.destination?.route
 
         items.forEach { item ->
+            val isSelected = currentRoute == item.screen.route
+
             NavigationBarItem(
-                icon = { Icon(item.icon, contentDescription = item.label) },
-                label = { Text(item.label) },
-                selected = currentRoute == item.screen.route,
+                icon = {
+                    val image = AnimatedImageVector.animatedVectorResource(item.avdIconRes)
+                    Icon(
+                        painter = rememberAnimatedVectorPainter(image, atEnd = isSelected),
+                        contentDescription = item.label
+                    )
+                },
+                label = {
+                    Text(
+                        text = item.label,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                },
+                selected = isSelected,
                 onClick = {
-                    navController.navigate(item.screen.route) {
-                        // Pop up to the start destination of the graph to
-                        // avoid building up a large stack of destinations
-                        // on the back stack as users select items
-                        popUpTo(navController.graph.startDestinationId) {
-                            saveState = true
+                    if (currentRoute != item.screen.route) {
+                        navController.navigate(item.screen.route) {
+                            popUpTo(navController.graph.startDestinationId) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
                         }
-                        // Avoid multiple copies of the same destination when
-                        // reselecting the same item
-                        launchSingleTop = true
-                        // Restore state when reselecting a previously selected item
-                        restoreState = true
                     }
                 }
             )

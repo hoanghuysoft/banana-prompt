@@ -1,5 +1,8 @@
 package com.techfox.bananaprompt.ui.screens
 
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -82,11 +85,17 @@ enum class SortOption(val displayName: String) {
     MostCopiedFirst("Most copied first")
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class,
-    ExperimentalMaterial3ExpressiveApi::class
+@OptIn(
+    ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class,
+    ExperimentalMaterial3ExpressiveApi::class, ExperimentalSharedTransitionApi::class
 )
 @Composable
-fun HomeScreen(navController: NavController, modifier: Modifier = Modifier) {
+fun HomeScreen(
+    navController: NavController,
+    modifier: Modifier = Modifier,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope
+) {
     val context = LocalContext.current
     var prompts by remember { mutableStateOf<List<Prompt>>(emptyList()) }
     var pinnedPromptIds by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -123,13 +132,21 @@ fun HomeScreen(navController: NavController, modifier: Modifier = Modifier) {
 
             when (selectedSortOption) {
                 SortOption.LatestFirst -> filtered.sortedByDescending {
-                    try { LocalDateTime.parse(it.createdDate, DateTimeFormatter.ISO_LOCAL_DATE_TIME) }
-                    catch (_: Exception) { LocalDateTime.MIN }
+                    try {
+                        LocalDateTime.parse(it.createdDate, DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+                    } catch (_: Exception) {
+                        LocalDateTime.MIN
+                    }
                 }
+
                 SortOption.OldestFirst -> filtered.sortedBy {
-                    try { LocalDateTime.parse(it.createdDate, DateTimeFormatter.ISO_LOCAL_DATE_TIME) }
-                    catch (_: Exception) { LocalDateTime.MAX }
+                    try {
+                        LocalDateTime.parse(it.createdDate, DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+                    } catch (_: Exception) {
+                        LocalDateTime.MAX
+                    }
                 }
+
                 SortOption.NameAscending -> filtered.sortedBy { it.title.lowercase() }
                 SortOption.NameDescending -> filtered.sortedByDescending { it.title.lowercase() }
                 SortOption.MostCopiedFirst -> filtered.sortedByDescending { it.copyCount }
@@ -153,13 +170,12 @@ fun HomeScreen(navController: NavController, modifier: Modifier = Modifier) {
     }
 
     // Featured prompts: pinned prompts (up to 10) or high copy count prompts (>= 10)
-    // Note: Featured prompts use their own sorting logic, independent of selectedSortOption for the main list.
     val featuredPrompts by remember(processedPrompts, pinnedPromptIds) {
         derivedStateOf {
             val pinned = processedPrompts.filter { pinnedPromptIds.contains(it.id) }.take(10)
             pinned.ifEmpty {
                 processedPrompts.filter { it.copyCount >= 10 }
-                    .sortedByDescending { it.copyCount } // Sort by copy count for this fallback
+                    .sortedByDescending { it.copyCount }
                     .take(5)
             }
         }
@@ -182,7 +198,7 @@ fun HomeScreen(navController: NavController, modifier: Modifier = Modifier) {
 
     selectedPromptForPin?.let { prompt ->
         AlertDialog(
-            onDismissRequest = { selectedPromptForPin = null },
+            onDismissRequest = { },
             title = { Text(if (pinnedPromptIds.contains(prompt.id)) "Unpin Prompt?" else "Pin Prompt?") },
             text = {
                 if (pinnedPromptIds.contains(prompt.id)) {
@@ -197,14 +213,13 @@ fun HomeScreen(navController: NavController, modifier: Modifier = Modifier) {
                 if (pinnedPromptIds.size < 10 || pinnedPromptIds.contains(prompt.id)) {
                     TextButton(onClick = {
                         togglePin(prompt)
-                        selectedPromptForPin = null
                     }) {
                         Text(if (pinnedPromptIds.contains(prompt.id)) "Unpin" else "Pin")
                     }
                 }
             },
             dismissButton = {
-                TextButton(onClick = { selectedPromptForPin = null }) {
+                TextButton(onClick = { }) {
                     Text("Cancel")
                 }
             }
@@ -417,7 +432,7 @@ fun HomeScreen(navController: NavController, modifier: Modifier = Modifier) {
                             horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             items(featuredPrompts) { prompt ->
-                                Box { // Added Box for consistent structure if needed later
+                                Box {
                                     PromptCard(
                                         prompt = prompt,
                                         onClick = {
@@ -426,10 +441,12 @@ fun HomeScreen(navController: NavController, modifier: Modifier = Modifier) {
                                             )
                                         },
                                         onLongClick = {
-                                            selectedPromptForPin = prompt
                                         },
-                                        modifier = Modifier.width(280.dp), // Consider making this dynamic
-                                        isPinned = pinnedPromptIds.contains(prompt.id)
+                                        modifier = Modifier.width(280.dp),
+                                        isPinned = pinnedPromptIds.contains(prompt.id),
+                                        // Pass scopes here
+                                        sharedTransitionScope = sharedTransitionScope,
+                                        animatedVisibilityScope = animatedVisibilityScope
                                     )
                                 }
                             }
@@ -443,7 +460,9 @@ fun HomeScreen(navController: NavController, modifier: Modifier = Modifier) {
                 if (regularPrompts.isNotEmpty()) {
                     item(span = { GridItemSpan(this.maxLineSpan) }) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp, bottom = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -457,15 +476,22 @@ fun HomeScreen(navController: NavController, modifier: Modifier = Modifier) {
                             ExposedDropdownMenuBox(
                                 expanded = sortDropdownExpanded,
                                 onExpandedChange = { sortDropdownExpanded = !sortDropdownExpanded },
-                                modifier = Modifier.width(150.dp)
-                                    .clip(MaterialTheme.shapes.medium)
+                                modifier = Modifier
+                                    .width(150.dp)
                             ) {
                                 TextField(
                                     value = selectedSortOption.displayName,
                                     onValueChange = {},
                                     readOnly = true,
-                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = sortDropdownExpanded) },
-                                    modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable, enabled = true),
+                                    trailingIcon = {
+                                        ExposedDropdownMenuDefaults.TrailingIcon(
+                                            expanded = sortDropdownExpanded
+                                        )
+                                    },
+                                    modifier = Modifier.menuAnchor(
+                                        ExposedDropdownMenuAnchorType.PrimaryEditable,
+                                        enabled = true
+                                    ),
                                     colors = ExposedDropdownMenuDefaults.textFieldColors(),
                                     textStyle = MaterialTheme.typography.bodyMedium
                                 )
@@ -475,7 +501,12 @@ fun HomeScreen(navController: NavController, modifier: Modifier = Modifier) {
                                 ) {
                                     SortOption.entries.forEach { option ->
                                         DropdownMenuItem(
-                                            text = { Text(option.displayName, style = MaterialTheme.typography.bodyMedium) },
+                                            text = {
+                                                Text(
+                                                    option.displayName,
+                                                    style = MaterialTheme.typography.bodyMedium
+                                                )
+                                            },
                                             onClick = {
                                                 selectedSortOption = option
                                                 sortDropdownExpanded = false
@@ -494,9 +525,11 @@ fun HomeScreen(navController: NavController, modifier: Modifier = Modifier) {
                             navController.navigate(Screen.PromptDetail.createRoute(prompt.id))
                         },
                         onLongClick = {
-                            selectedPromptForPin = prompt
                         },
-                        isPinned = pinnedPromptIds.contains(prompt.id)
+                        isPinned = pinnedPromptIds.contains(prompt.id),
+                        // Pass scopes here
+                        sharedTransitionScope = sharedTransitionScope,
+                        animatedVisibilityScope = animatedVisibilityScope
                     )
                 }
             }

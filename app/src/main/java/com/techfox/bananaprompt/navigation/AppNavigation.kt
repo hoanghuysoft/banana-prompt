@@ -1,5 +1,7 @@
 package com.techfox.bananaprompt.navigation
 
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -31,7 +33,7 @@ sealed class Screen(val route: String) {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun AppNavHost(
     navController: NavHostController,
@@ -39,101 +41,112 @@ fun AppNavHost(
     startDestination: String = Screen.Home.route,
     onNavigationVisibilityChanged: (Boolean) -> Unit = {}
 ) {
-    NavHost(
-        navController = navController,
-        startDestination = startDestination,
-        modifier = modifier
-    ) {
-        composable(
-            Screen.Home.route,
-            enterTransition = { // Define enter transition for Home
-                slideInHorizontally(initialOffsetX = { -300 }) + fadeIn()
-            },
-            exitTransition = { // Define exit transition when leaving Home
-                slideOutHorizontally(targetOffsetX = { -300 }) + fadeOut()
-            },
-            popEnterTransition = { // Define enter transition when navigating back to Home
-                slideInHorizontally(initialOffsetX = { -300 }) + fadeIn()
-            },
-            popExitTransition = { // Define exit transition when Home is popped from back stack
-                slideOutHorizontally(targetOffsetX = { 300 }) + fadeOut()
-            }
+    SharedTransitionLayout {
+        NavHost(
+            navController = navController,
+            startDestination = startDestination,
+            modifier = modifier
         ) {
-            onNavigationVisibilityChanged(true)
-            HomeScreen(navController = navController)
-        }
-
-        composable(Screen.AddPrompt.route) {
-            onNavigationVisibilityChanged(true)
-            AddPromptScreen(navController = navController)
-        }
-
-
-        composable(
-            route = Screen.PromptDetail.route,
-            arguments = listOf(navArgument("promptId") { type = NavType.StringType }),
-            enterTransition = {
-                slideInHorizontally(initialOffsetX = { 300 }) + fadeIn()
-            },
-            exitTransition = {
-                slideOutHorizontally(targetOffsetX = { 300 }) + fadeOut()
-            },
-            popEnterTransition = {
-                slideInHorizontally(initialOffsetX = { -300 }) + fadeIn()
-            },
-            popExitTransition = {
-                slideOutHorizontally(targetOffsetX = { 300 }) + fadeOut()
+            composable(
+                Screen.Home.route,
+                enterTransition = { // Define enter transition for Home
+                    slideInHorizontally(initialOffsetX = { -300 }) + fadeIn()
+                },
+                exitTransition = { // Define exit transition when leaving Home
+                    slideOutHorizontally(targetOffsetX = { -300 }) + fadeOut()
+                },
+                popEnterTransition = { // Define enter transition when navigating back to Home
+                    slideInHorizontally(initialOffsetX = { -300 }) + fadeIn()
+                },
+                popExitTransition = { // Define exit transition when Home is popped from back stack
+                    slideOutHorizontally(targetOffsetX = { 300 }) + fadeOut()
+                }
+            ) {
+                onNavigationVisibilityChanged(true)
+                HomeScreen(
+                    navController = navController,
+                    sharedTransitionScope = this@SharedTransitionLayout,
+                    animatedVisibilityScope = this@composable
+                )
             }
-        ) { backStackEntry ->
-            onNavigationVisibilityChanged(true) // Hide navigation for detail screen
-            val promptId = backStackEntry.arguments?.getString("promptId")
-            PromptDetailScreen(navController = navController, promptId = promptId)
-        }
 
-        composable(
-            Screen.Settings.route,
-            enterTransition = { // Define enter transition for Home
-                slideInHorizontally(initialOffsetX = { -300 }) + fadeIn()
-            },
-            exitTransition = { // Define exit transition when leaving Home
-                slideOutHorizontally(targetOffsetX = { -300 }) + fadeOut()
-            },
-            popEnterTransition = { // Define enter transition when navigating back to Home
-                slideInHorizontally(initialOffsetX = { -300 }) + fadeIn()
-            },
-            popExitTransition = { // Define exit transition when Home is popped from back stack
-                slideOutHorizontally(targetOffsetX = { 300 }) + fadeOut()
+            composable(Screen.AddPrompt.route) {
+                onNavigationVisibilityChanged(true)
+                AddPromptScreen(navController = navController)
             }
-        ) {
-            onNavigationVisibilityChanged(true)
-            SettingsScreen()
-        }
 
-        composable(
-            route = Screen.EditPrompt.route,
-            enterTransition = { // Define enter transition for Home
-                slideInHorizontally(initialOffsetX = { -300 }) + fadeIn()
-            },
-            exitTransition = { // Define exit transition when leaving Home
-                slideOutHorizontally(targetOffsetX = { -300 }) + fadeOut()
-            },
-            popEnterTransition = { // Define enter transition when navigating back to Home
-                slideInHorizontally(initialOffsetX = { -300 }) + fadeIn()
-            },
-            popExitTransition = { // Define exit transition when Home is popped from back stack
-                slideOutHorizontally(targetOffsetX = { 300 }) + fadeOut()
-            },
-            arguments = listOf(navArgument("promptId") {
-                type = NavType.StringType
-                nullable = false
-            })
-        ) { backStackEntry ->
-            onNavigationVisibilityChanged(false) // Hide navigation for edit screen
-            val promptId = backStackEntry.arguments?.getString("promptId")
-            if (promptId != null) {
-                EditPromptScreen(navController = navController, promptId = promptId)
-            } else {
-                navController.popBackStack()
+
+            composable(
+                route = Screen.PromptDetail.route,
+                arguments = listOf(navArgument("promptId") { type = NavType.StringType }),
+                enterTransition = {
+                    slideInHorizontally(initialOffsetX = { 300 }) + fadeIn()
+                },
+                exitTransition = {
+                    slideOutHorizontally(targetOffsetX = { 300 }) + fadeOut()
+                },
+                popEnterTransition = {
+                    slideInHorizontally(initialOffsetX = { -300 }) + fadeIn()
+                },
+                popExitTransition = {
+                    slideOutHorizontally(targetOffsetX = { 300 }) + fadeOut()
+                }
+            ) { backStackEntry ->
+                onNavigationVisibilityChanged(true) // Hide navigation for detail screen
+                val promptId = backStackEntry.arguments?.getString("promptId")
+                PromptDetailScreen(
+                    navController = navController,
+                    promptId = promptId,
+                    sharedTransitionScope = this@SharedTransitionLayout,
+                    animatedVisibilityScope = this@composable
+                )
+            }
+
+            composable(
+                Screen.Settings.route,
+                enterTransition = { // Define enter transition for Home
+                    slideInHorizontally(initialOffsetX = { -300 }) + fadeIn()
+                },
+                exitTransition = { // Define exit transition when leaving Home
+                    slideOutHorizontally(targetOffsetX = { -300 }) + fadeOut()
+                },
+                popEnterTransition = { // Define enter transition when navigating back to Home
+                    slideInHorizontally(initialOffsetX = { -300 }) + fadeIn()
+                },
+                popExitTransition = { // Define exit transition when Home is popped from back stack
+                    slideOutHorizontally(targetOffsetX = { 300 }) + fadeOut()
+                }
+            ) {
+                onNavigationVisibilityChanged(true)
+                SettingsScreen()
+            }
+
+            composable(
+                route = Screen.EditPrompt.route,
+                enterTransition = { // Define enter transition for Home
+                    slideInHorizontally(initialOffsetX = { -300 }) + fadeIn()
+                },
+                exitTransition = { // Define exit transition when leaving Home
+                    slideOutHorizontally(targetOffsetX = { -300 }) + fadeOut()
+                },
+                popEnterTransition = { // Define enter transition when navigating back to Home
+                    slideInHorizontally(initialOffsetX = { -300 }) + fadeIn()
+                },
+                popExitTransition = { // Define exit transition when Home is popped from back stack
+                    slideOutHorizontally(targetOffsetX = { 300 }) + fadeOut()
+                },
+                arguments = listOf(navArgument("promptId") {
+                    type = NavType.StringType
+                    nullable = false
+                })
+            ) { backStackEntry ->
+                onNavigationVisibilityChanged(false) // Hide navigation for edit screen
+                val promptId = backStackEntry.arguments?.getString("promptId")
+                if (promptId != null) {
+                    EditPromptScreen(navController = navController, promptId = promptId)
+                } else {
+                    navController.popBackStack()
+                }
             }
         }
     }

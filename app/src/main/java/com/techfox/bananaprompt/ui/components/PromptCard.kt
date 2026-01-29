@@ -4,6 +4,9 @@ import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -46,6 +49,7 @@ import com.techfox.bananaprompt.data.Prompt
 import com.techfox.bananaprompt.data.PromptRepository
 import java.io.File
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @Composable
 fun PromptCard(
@@ -53,7 +57,9 @@ fun PromptCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
-    isPinned: Boolean = false
+    isPinned: Boolean = false,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope
 ) {
     val context = LocalContext.current
 
@@ -65,205 +71,235 @@ fun PromptCard(
         }
     }
 
-    // Generate a random image URL based on prompt ID for placeholder
     val randomImageUrl = remember(prompt.id) {
         val colorSeed = prompt.id.hashCode()
         "https://picsum.photos/seed/$colorSeed/400/300"
     }
 
-    Card(
-        modifier = modifier
-            .height(280.dp) // Fixed total height for consistency
-            .then(
-                if (onLongClick != null) {
-                    Modifier.combinedClickable(
-                        onClickLabel = "Open ${prompt.title}",
-                        onClick = onClick,
-                        onLongClick = onLongClick,
-                        onLongClickLabel = if (isPinned) "Unpin prompt" else "Pin prompt"
-                    )
-                } else {
-                    Modifier.clickable(
-                        onClickLabel = "Open ${prompt.title}",
-                        onClick = onClick
-                    )
-                }
+    with(sharedTransitionScope) {
+        Card(
+            modifier = modifier
+                .height(280.dp)
+                .sharedBounds(
+                    sharedContentState = rememberSharedContentState(key = "container-${prompt.id}"),
+                    animatedVisibilityScope = animatedVisibilityScope,
+                    resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillBounds),
+                    zIndexInOverlay = 0f
+                )
+                .then(
+                    if (onLongClick != null) {
+                        Modifier.combinedClickable(
+                            onClickLabel = "Open ${prompt.title}",
+                            onClick = onClick,
+                            onLongClick = onLongClick,
+                            onLongClickLabel = if (isPinned) "Unpin prompt" else "Pin prompt"
+                        )
+                    } else {
+                        Modifier.clickable(
+                            onClickLabel = "Open ${prompt.title}",
+                            onClick = onClick
+                        )
+                    }
+                ),
+            elevation = CardDefaults.cardElevation(
+                defaultElevation = 2.dp
             ),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 2.dp
-        ),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        )
-    ) {
-        Column {
-            // Header with image or gradient background - Fixed height
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(140.dp)
-                    .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-            ) {
-                if (imageModel != null && imageModel.exists()) {
-                    Image(
-                        painter = rememberAsyncImagePainter(model = imageModel),
-                        contentDescription = prompt.title,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
-                    // Progressive fade overlay from clear to solid using container color
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color.Transparent,
-                                        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.2f),
-                                        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.5f),
-                                        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.8f),
-                                        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 1.0f)
-                                    ),
-                                    startY = 0f,
-                                    endY = Float.POSITIVE_INFINITY
-                                )
-                            )
-                    )
-                } else {
-                    // Display random image from picsum.photos
-                    Image(
-                        painter = rememberAsyncImagePainter(model = randomImageUrl),
-                        contentDescription = "Random placeholder image",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
-                    // Progressive fade overlay from clear to solid using container color
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color.Transparent,
-                                        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.2f),
-                                        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.5f),
-                                        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.8f),
-                                        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 1.0f)
-                                    ),
-                                    startY = 0f,
-                                    endY = Float.POSITIVE_INFINITY
-                                )
-                            )
-                    )
-                }
-
-                // Copy button
-                Surface(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer
+            )
+        ) {
+            Column {
+                Box(
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(12.dp)
-                        .clickable {
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            val clip = ClipData.newPlainText("AI Prompt", prompt.promptText)
-                            clipboard.setPrimaryClip(clip)
-
-                            // Increment copy count
-                            PromptRepository.incrementCopyCount(context, prompt.id)
-                        },
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-                    shadowElevation = 4.dp
+                        .fillMaxWidth()
+                        .height(140.dp)
+                        .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.ContentCopy,
-                        contentDescription = "Copy prompt text",
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier
-                            .padding(8.dp)
-                            .size(20.dp)
-                    )
-                }
-            }
-
-            // Content section with fixed height - Remaining space (140.dp)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(140.dp) // Fixed content height to ensure consistency
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.SpaceBetween // Distribute space between content and bottom section
-            ) {
-                // Top content (title and preview text)
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    // Title with fixed height container
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(25.dp), // Reduced height for title section
-                        contentAlignment = Alignment.TopStart
-                    ) {
-                        Text(
-                            text = prompt.title,
-                            modifier = Modifier.basicMarquee(),
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.5.sp
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Clip,
-                            color = MaterialTheme.colorScheme.onSurface
+                    if (imageModel != null && imageModel.exists()) {
+                        Image(
+                            painter = rememberAsyncImagePainter(model = imageModel),
+                            contentDescription = prompt.title,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .sharedElement(
+                                    sharedContentState = rememberSharedContentState(key = "image-${prompt.id}"),
+                                    animatedVisibilityScope = animatedVisibilityScope
+                                ),
+                            contentScale = ContentScale.Crop
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .sharedBounds(
+                                    sharedContentState = rememberSharedContentState(key = "gradient-${prompt.id}"),
+                                    animatedVisibilityScope = animatedVisibilityScope,
+                                    resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillBounds),
+                                    zIndexInOverlay = 1f // Travel with the image
+                                )
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.2f),
+                                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.5f),
+                                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.8f),
+                                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 1.0f)
+                                        ),
+                                        startY = 0f,
+                                        endY = Float.POSITIVE_INFINITY
+                                    )
+                                )
+                        )
+                    } else {
+                        Image(
+                            painter = rememberAsyncImagePainter(model = randomImageUrl),
+                            contentDescription = "Random placeholder image",
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .sharedElement(
+                                    sharedContentState = rememberSharedContentState(key = "image-${prompt.id}"),
+                                    animatedVisibilityScope = animatedVisibilityScope
+                                ),
+                            contentScale = ContentScale.Crop
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                // Added sharedBounds to gradient overlay
+                                .sharedBounds(
+                                    sharedContentState = rememberSharedContentState(key = "gradient-${prompt.id}"),
+                                    animatedVisibilityScope = animatedVisibilityScope,
+                                    resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillBounds),
+                                    zIndexInOverlay = 1f // Travel with the image
+                                )
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.2f),
+                                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.5f),
+                                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.8f),
+                                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 1.0f)
+                                        ),
+                                        startY = 0f,
+                                        endY = Float.POSITIVE_INFINITY
+                                    )
+                                )
                         )
                     }
 
-                    // Preview text with fixed height container
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp), // Reduced height for preview text
-                        contentAlignment = Alignment.TopStart
-                    ) {
-                        Text(
-                            text = prompt.promptText,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                lineHeight = 20.sp
-                            ),
-                            maxLines = 2, // Reduced to 2 lines to fit better
-                            overflow = TextOverflow.Ellipsis,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                // Bottom section with metadata - Always positioned at bottom
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Category or type indicator
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(12.dp)
+                            .clickable {
+                                val clipboard =
+                                    context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                val clip = ClipData.newPlainText("AI Prompt", prompt.promptText)
+                                clipboard.setPrimaryClip(clip)
+                                PromptRepository.incrementCopyCount(context, prompt.id)
+                            },
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
+                        shadowElevation = 4.dp
                     ) {
-                        Text(
-                            text = "Banana 🍌",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Medium
-                            ),
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        Icon(
+                            imageVector = Icons.Filled.ContentCopy,
+                            contentDescription = "Copy prompt text",
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier
+                                .padding(8.dp)
+                                .size(20.dp)
                         )
                     }
+                }
 
-                    // Word count or length indicator
-                    Text(
-                        text = "${prompt.promptText.split(Regex("\\s+")).filter { it.isNotBlank() }.size} words",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                    )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(140.dp)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(25.dp),
+                            contentAlignment = Alignment.TopStart
+                        ) {
+                            Text(
+                                text = prompt.title,
+                                modifier = Modifier
+                                    .basicMarquee()
+                                    .sharedBounds(
+                                        sharedContentState = rememberSharedContentState(key = "title-${prompt.id}"),
+                                        animatedVisibilityScope = animatedVisibilityScope
+                                    ),
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.5.sp
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Clip,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp),
+                            contentAlignment = Alignment.TopStart
+                        ) {
+                            Text(
+                                text = prompt.promptText,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    lineHeight = 20.sp
+                                ),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .sharedBounds(
+                                        sharedContentState = rememberSharedContentState(key = "text-${prompt.id}"),
+                                        animatedVisibilityScope = animatedVisibilityScope
+                                    )
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                        ) {
+                            Text(
+                                text = "Banana 🍌",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Medium
+                                ),
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+
+                        Text(
+                            text = "${
+                                prompt.promptText.split(Regex("\\s+"))
+                                    .filter { it.isNotBlank() }.size
+                            } words",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        )
+                    }
                 }
             }
         }

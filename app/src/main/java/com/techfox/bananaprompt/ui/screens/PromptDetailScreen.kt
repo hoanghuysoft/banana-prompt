@@ -77,7 +77,9 @@ import kotlin.math.abs
 fun PromptDetailScreen(
     navController: NavController,
     promptId: String?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope
 ) {
     var prompt by remember { mutableStateOf<Prompt?>(null) }
     val context = LocalContext.current
@@ -86,7 +88,9 @@ fun PromptDetailScreen(
     val scope = rememberCoroutineScope()
 
     var fabMenuExpanded by rememberSaveable { mutableStateOf(false) }
+    // State to toggle between the main detail view and the full-screen image viewer
     var isImageViewerVisible by remember { mutableStateOf(false) }
+    // State for the small content image inside the scrollable text area
     var isContentImageVisible by rememberSaveable { mutableStateOf(false) }
 
     var imageAlignment by remember { mutableStateOf(Alignment.Center) }
@@ -128,7 +132,6 @@ fun PromptDetailScreen(
                         imageAlignment = BiasAlignment(0f, normalizedY)
                         imageContentScale = ContentScale.Crop
 
-                        // Save the alignment
                         val allPrompts = PromptRepository.loadPrompts(context).toMutableList()
                         val promptToUpdate = allPrompts.find { it.id == prompt!!.id }
                         if (promptToUpdate != null) {
@@ -185,250 +188,282 @@ fun PromptDetailScreen(
                             navController.popBackStack()
                         }
                     }
-                ) {
-                    Text("Delete")
-                }
+                ) { Text("Delete") }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) {
-                    Text("Cancel")
-                }
+                TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") }
             }
         )
     }
 
+    // This Layout handles the transition between the Detail View and the Full Screen Image Viewer
     SharedTransitionLayout {
+        // Capture the internal scope of THIS SharedTransitionLayout
+        val internalSharedScope = this
+
         AnimatedContent(
             targetState = isImageViewerVisible,
             transitionSpec = {
-                fadeIn(animationSpec = tween(300)) togetherWith
-                        fadeOut(animationSpec = tween(300))
+                fadeIn(animationSpec = tween(300)) togetherWith fadeOut(animationSpec = tween(300))
             },
             label = "ScreenStateAnimation"
         ) { isFullScreen ->
+            // This scope belongs to the AnimatedContent (fade in/out), not shared transition
             val currentAnimatedVisibilityScope = this@AnimatedContent
 
             if (isFullScreen && prompt != null) {
                 val imageModel = File(context.filesDir, "images/${prompt!!.previewImage}")
-                FullScreenImageViewer(
-                    imageModel = imageModel,
-                    contentDescription = "Full screen view of ${prompt!!.title}",
-                    onDismiss = { isImageViewerVisible = false },
-                    animatedVisibilityScope = currentAnimatedVisibilityScope,
-                    promptId = prompt!!.id
-                )
-            } else {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    if (prompt != null && prompt!!.previewImage.isNotBlank()) {
-                        val backgroundImageModel =
-                            File(context.filesDir, "images/${prompt!!.previewImage}")
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .fillMaxHeight(0.3f)
-                        ) {
-                            Image(
-                                painter = rememberAsyncImagePainter(model = backgroundImageModel),
-                                contentDescription = null,
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = imageContentScale,
-                                alignment = imageAlignment
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(
-                                        Brush.verticalGradient(
-                                            colors = listOf(
-                                                Color.Transparent,
-                                                Color.Transparent,
-                                                MaterialTheme.colorScheme.surface.copy(alpha = 0.3f),
-                                                MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
-                                                MaterialTheme.colorScheme.surface
-                                            ),
-                                            startY = 0f,
-                                            endY = Float.POSITIVE_INFINITY
-                                        )
-                                    )
-                            )
-                        }
-                    }
 
-                    Scaffold(
-                        containerColor = Color.Transparent,
-                        topBar = {
-                            TopAppBar(
-                                title = {
-                                    Text(
-                                        prompt?.title ?: "Prompt Detail",
-                                        modifier = Modifier.basicMarquee(),
-                                        style = MaterialTheme.typography.titleLarge.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = 0.5.sp
-                                        ),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Clip,
-                                    )
-                                },
-                                navigationIcon = {
-                                    IconButton(onClick = { navController.popBackStack() }) {
-                                        Icon(
-                                            Icons.AutoMirrored.Filled.ArrowBack,
-                                            contentDescription = "Back"
-                                        )
-                                    }
-                                },
-                                modifier = Modifier.statusBarsPadding(),
-                                colors = TopAppBarDefaults.topAppBarColors(
-                                    containerColor = Color.Transparent
+                // IMPORTANT: The viewer uses `internalSharedScope` (implicitly via receiver or passed param)
+                // because it is inside SharedTransitionLayout { ... }
+                with(internalSharedScope) {
+                    FullScreenImageViewer(
+                        imageModel = imageModel,
+                        contentDescription = "Full screen view of ${prompt!!.title}",
+                        onDismiss = { isImageViewerVisible = false },
+                        animatedVisibilityScope = currentAnimatedVisibilityScope,
+                        promptId = prompt!!.id // Pass ID to match key "image-${id}"
+                    )
+                }
+            } else {
+                // Main Detail Screen Content
+                // This block uses the EXTERNAL navigation scope for entering the screen (list -> detail)
+                // But passes the INTERNAL scope down for the detail -> fullscreen image transition.
+                with(sharedTransitionScope) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            // Shared Bounds for Container Transform (List -> Detail)
+                            .sharedBounds(
+                                sharedContentState = rememberSharedContentState(key = "container-${promptId ?: ""}"),
+                                animatedVisibilityScope = animatedVisibilityScope,
+                                resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(
+                                    ContentScale.FillBounds
                                 ),
-                                actions = {
-                                    if (prompt?.previewImage?.isNotBlank() == true) {
-                                        IconButton(
-                                            onClick = {
-                                                isContentImageVisible = !isContentImageVisible
-                                            }
-                                        ) {
-                                            Icon(
-                                                imageVector = if (isContentImageVisible)
-                                                    Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                                                contentDescription = if (isContentImageVisible)
-                                                    "Hide content image" else "Show content image"
-                                            )
-                                        }
-                                    }
-                                }
+                                zIndexInOverlay = 0f
                             )
-                        },
-                        floatingActionButton = {
-                            if (prompt != null) {
-                                FloatingActionButtonMenu(
-                                    expanded = fabMenuExpanded,
-                                    button = {
-                                        ToggleFloatingActionButton(
-                                            checked = fabMenuExpanded,
-                                            onCheckedChange = {
-                                                fabMenuExpanded = !fabMenuExpanded
-                                            },
-                                            modifier = Modifier.semantics {
-                                                stateDescription =
-                                                    if (fabMenuExpanded) "Expanded" else "Collapsed"
-                                                contentDescription = "Toggle menu"
-                                            }
-                                        ) {
-                                            val icon =
-                                                if (fabMenuExpanded) Icons.Filled.Close else Icons.Filled.Edit
-                                            Icon(
-                                                imageVector = icon,
-                                                contentDescription = if (fabMenuExpanded) "Close menu" else "Open menu"
+                            .background(MaterialTheme.colorScheme.background)
+                    ) {
+                        if (prompt != null && prompt!!.previewImage.isNotBlank()) {
+                            val backgroundImageModel =
+                                File(context.filesDir, "images/${prompt!!.previewImage}")
+
+                            Box(modifier = Modifier
+                                .fillMaxWidth()
+                                .fillMaxHeight(0.3f)) {
+                                Image(
+                                    painter = rememberAsyncImagePainter(model = backgroundImageModel),
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        // Shared Element for Header Image (List -> Detail Header)
+                                        .sharedElement(
+                                            sharedContentState = rememberSharedContentState(key = "image-${prompt!!.id}"),
+                                            animatedVisibilityScope = animatedVisibilityScope,
+                                            zIndexInOverlay = 0f
+                                        ),
+                                    contentScale = imageContentScale,
+                                    alignment = imageAlignment
+                                )
+
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        // Shared Bounds for Gradient (List -> Detail Gradient)
+                                        .sharedBounds(
+                                            sharedContentState = rememberSharedContentState(key = "gradient-${prompt!!.id}"),
+                                            animatedVisibilityScope = animatedVisibilityScope,
+                                            resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillBounds),
+                                            zIndexInOverlay = 1f
+                                        )
+                                        .background(
+                                            Brush.verticalGradient(
+                                                colors = listOf(
+                                                    Color.Transparent,
+                                                    Color.Transparent,
+                                                    MaterialTheme.colorScheme.surface.copy(alpha = 0.3f),
+                                                    MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
+                                                    MaterialTheme.colorScheme.surface
+                                                ),
+                                                startY = 0f,
+                                                endY = Float.POSITIVE_INFINITY
                                             )
-                                        }
-                                    }
-                                ) {
-                                    FloatingActionButtonMenuItem(
-                                        onClick = {
-                                            scope.launch {
-                                                clipboardManager.setClipEntry(
-                                                    ClipEntry(
-                                                        ClipData.newPlainText(
-                                                            "Prompt Text",
-                                                            prompt!!.promptText
-                                                        )
-                                                    )
-                                                )
-                                                Toast.makeText(
-                                                    context,
-                                                    "Prompt copied to clipboard!",
-                                                    Toast.LENGTH_SHORT
-                                                ).show()
-                                            }
-                                            fabMenuExpanded = false
-                                            PromptRepository.incrementCopyCount(
-                                                context,
-                                                prompt!!.id
-                                            )
-                                        },
-                                        icon = {
-                                            Icon(
-                                                Icons.Filled.ContentCopy,
-                                                contentDescription = null
-                                            )
-                                        },
-                                        text = { Text("Copy Prompt") }
-                                    )
-                                    FloatingActionButtonMenuItem(
-                                        onClick = {
-                                            navController.navigate(
-                                                Screen.EditPrompt.createRoute(
-                                                    prompt!!.id
-                                                )
-                                            )
-                                            fabMenuExpanded = false
-                                        },
-                                        icon = {
-                                            Icon(
-                                                Icons.Filled.Edit,
-                                                contentDescription = null
-                                            )
-                                        },
-                                        text = { Text("Edit Prompt") }
-                                    )
-                                    FloatingActionButtonMenuItem(
-                                        onClick = {
-                                            showDeleteDialog = true
-                                            fabMenuExpanded = false
-                                        },
-                                        icon = {
-                                            Icon(
-                                                Icons.Filled.Delete,
-                                                contentDescription = null
-                                            )
-                                        },
-                                        text = { Text("Delete Prompt") }
-                                    )
-                                }
+                                        )
+                                )
                             }
                         }
-                    ) { innerPadding ->
-                        if (prompt == null) {
-                            Column(
+
+                        Scaffold(
+                            containerColor = Color.Transparent,
+                            topBar = {
+                                TopAppBar(
+                                    title = {
+                                        Text(
+                                            text = prompt?.title ?: "Prompt Detail",
+                                            modifier = Modifier
+                                                .basicMarquee()
+                                                .sharedBounds(
+                                                    sharedContentState = rememberSharedContentState(
+                                                        key = "title-${promptId ?: ""}"
+                                                    ),
+                                                    animatedVisibilityScope = animatedVisibilityScope
+                                                ),
+                                            style = MaterialTheme.typography.titleLarge.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                letterSpacing = 0.5.sp
+                                            ),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Clip,
+                                        )
+                                    },
+                                    navigationIcon = {
+                                        IconButton(onClick = { navController.popBackStack() }) {
+                                            Icon(
+                                                Icons.AutoMirrored.Filled.ArrowBack,
+                                                contentDescription = "Back"
+                                            )
+                                        }
+                                    },
+                                    modifier = Modifier.statusBarsPadding(),
+                                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+                                    actions = {
+                                        if (prompt?.previewImage?.isNotBlank() == true) {
+                                            IconButton(onClick = {
+                                                isContentImageVisible = !isContentImageVisible
+                                            }) {
+                                                Icon(
+                                                    imageVector = if (isContentImageVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                                    contentDescription = if (isContentImageVisible) "Hide content image" else "Show content image"
+                                                )
+                                            }
+                                        }
+                                    }
+                                )
+                            },
+                            floatingActionButton = {
+                                if (prompt != null) {
+                                    FloatingActionButtonMenu(
+                                        expanded = fabMenuExpanded,
+                                        button = {
+                                            ToggleFloatingActionButton(
+                                                checked = fabMenuExpanded,
+                                                onCheckedChange = {
+                                                    fabMenuExpanded = !fabMenuExpanded
+                                                },
+                                                modifier = Modifier.semantics {
+                                                    stateDescription =
+                                                        if (fabMenuExpanded) "Expanded" else "Collapsed"
+                                                    contentDescription = "Toggle menu"
+                                                }
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (fabMenuExpanded) Icons.Filled.Close else Icons.Filled.Edit,
+                                                    contentDescription = if (fabMenuExpanded) "Close menu" else "Open menu"
+                                                )
+                                            }
+                                        }
+                                    ) {
+                                        FloatingActionButtonMenuItem(
+                                            onClick = {
+                                                scope.launch {
+                                                    clipboardManager.setClipEntry(
+                                                        ClipEntry(
+                                                            ClipData.newPlainText(
+                                                                "Prompt Text",
+                                                                prompt!!.promptText
+                                                            )
+                                                        )
+                                                    )
+                                                    Toast.makeText(
+                                                        context,
+                                                        "Prompt copied to clipboard!",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
+                                                fabMenuExpanded = false
+                                                PromptRepository.incrementCopyCount(
+                                                    context,
+                                                    prompt!!.id
+                                                )
+                                            },
+                                            icon = {
+                                                Icon(
+                                                    Icons.Filled.ContentCopy,
+                                                    contentDescription = null
+                                                )
+                                            },
+                                            text = { Text("Copy Prompt") }
+                                        )
+                                        FloatingActionButtonMenuItem(
+                                            onClick = {
+                                                navController.navigate(
+                                                    Screen.EditPrompt.createRoute(
+                                                        prompt!!.id
+                                                    )
+                                                )
+                                                fabMenuExpanded = false
+                                            },
+                                            icon = {
+                                                Icon(
+                                                    Icons.Filled.Edit,
+                                                    contentDescription = null
+                                                )
+                                            },
+                                            text = { Text("Edit Prompt") }
+                                        )
+                                        FloatingActionButtonMenuItem(
+                                            onClick = { showDeleteDialog = true },
+                                            icon = {
+                                                Icon(
+                                                    Icons.Filled.Delete,
+                                                    contentDescription = null
+                                                )
+                                            },
+                                            text = { Text("Delete Prompt") }
+                                        )
+                                    }
+                                }
+                            }
+                        ) { innerPadding ->
+                            if (prompt == null) {
+                                Column(
+                                    modifier = modifier
+                                        .fillMaxSize()
+                                        .padding(innerPadding)
+                                        .padding(16.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    if (promptId == null) Text("Error: Prompt ID not provided.")
+                                    else Text("Prompt not found or is loading...")
+                                }
+                                return@Scaffold
+                            }
+
+                            val currentPrompt = prompt!!
+                            val imageModel = remember(currentPrompt.previewImage, context) {
+                                if (currentPrompt.previewImage.isNotBlank()) File(
+                                    context.filesDir,
+                                    "images/${currentPrompt.previewImage}"
+                                ) else null
+                            }
+
+                            PromptDetailContent(
+                                currentPrompt = currentPrompt,
+                                imageModel = imageModel,
+                                onImageClick = { isImageViewerVisible = true },
+                                animatedVisibilityScope = currentAnimatedVisibilityScope,
+                                isImageVisible = isContentImageVisible,
+                                externalSharedScope = sharedTransitionScope, // Pass Nav Scope for text
+                                internalSharedScope = internalSharedScope,   // PASS INTERNAL SCOPE for Image Viewer transition
+                                externalAnimatedScope = animatedVisibilityScope,
                                 modifier = modifier
                                     .fillMaxSize()
                                     .padding(innerPadding)
-                                    .padding(16.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                if (promptId == null) {
-                                    Text("Error: Prompt ID not provided.")
-                                } else {
-                                    Text("Prompt not found or is loading...")
-                                }
-                            }
-                            return@Scaffold
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(16.dp)
+                            )
                         }
-
-                        val currentPrompt = prompt!!
-                        val imageModel = remember(currentPrompt.previewImage, context) {
-                            if (currentPrompt.previewImage.isNotBlank()) {
-                                File(context.filesDir, "images/${currentPrompt.previewImage}")
-                            } else {
-                                null
-                            }
-                        }
-
-                        PromptDetailContent(
-                            currentPrompt = currentPrompt,
-                            imageModel = imageModel,
-                            onImageClick = { isImageViewerVisible = true },
-                            animatedVisibilityScope = currentAnimatedVisibilityScope,
-                            isImageVisible = isContentImageVisible,
-                            modifier = modifier
-                                .fillMaxSize()
-                                .padding(innerPadding)
-                                .verticalScroll(rememberScrollState())
-                                .padding(16.dp)
-                        )
                     }
                 }
             }
@@ -438,12 +473,15 @@ fun PromptDetailScreen(
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-private fun SharedTransitionScope.PromptDetailContent(
+private fun PromptDetailContent(
     currentPrompt: Prompt,
     imageModel: File?,
     onImageClick: () -> Unit,
-    animatedVisibilityScope: AnimatedVisibilityScope,
+    animatedVisibilityScope: AnimatedVisibilityScope, // Internal Animated Content Scope
     isImageVisible: Boolean,
+    externalSharedScope: SharedTransitionScope, // For Text transition (Nav)
+    internalSharedScope: SharedTransitionScope, // For Image Viewer transition (Local)
+    externalAnimatedScope: AnimatedVisibilityScope, // External Nav Animated Scope
     modifier: Modifier = Modifier
 ) {
     val formattedJson = remember(currentPrompt.promptText) {
@@ -457,19 +495,23 @@ private fun SharedTransitionScope.PromptDetailContent(
     }
     Column(modifier = modifier) {
         if (imageModel != null && isImageVisible) {
-            Image(
-                painter = rememberAsyncImagePainter(model = imageModel),
-                contentDescription = currentPrompt.title,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .sharedElement(
-                        sharedContentState = rememberSharedContentState(key = "image-${currentPrompt.id}"),
-                        animatedVisibilityScope = animatedVisibilityScope
-                    )
-                    .clip(MaterialTheme.shapes.medium)
-                    .clickable { onImageClick() },
-                contentScale = ContentScale.FillWidth
-            )
+            // FIX: Use the internalSharedScope here so it matches the scope of the FullScreenImageViewer
+            with(internalSharedScope) {
+                Image(
+                    painter = rememberAsyncImagePainter(model = imageModel),
+                    contentDescription = currentPrompt.title,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .sharedElement(
+                            // Key matches "image-${id}" used in FullScreenImageViewer
+                            sharedContentState = rememberSharedContentState(key = "image-${currentPrompt.id}"),
+                            animatedVisibilityScope = animatedVisibilityScope // Uses the AnimatedContent scope
+                        )
+                        .clip(MaterialTheme.shapes.medium)
+                        .clickable { onImageClick() },
+                    contentScale = ContentScale.FillWidth
+                )
+            }
             Spacer(modifier = Modifier.height(16.dp))
         } else {
             Spacer(modifier = Modifier.height(16.dp))
@@ -478,10 +520,18 @@ private fun SharedTransitionScope.PromptDetailContent(
         Text(text = "Full Prompt:", style = MaterialTheme.typography.titleMedium)
         Spacer(modifier = Modifier.height(8.dp))
         SelectionContainer {
-            Text(
-                text = formattedJson ?: currentPrompt.promptText,
-                style = MaterialTheme.typography.bodyLarge
-            )
+            with(externalSharedScope) {
+                Text(
+                    text = formattedJson ?: currentPrompt.promptText,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier
+                        .sharedBounds(
+                            sharedContentState = rememberSharedContentState(key = "text-${currentPrompt.id}"),
+                            animatedVisibilityScope = externalAnimatedScope,
+                            resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillWidth)
+                        )
+                )
+            }
         }
     }
 }
@@ -540,10 +590,8 @@ private fun SharedTransitionScope.FullScreenImageViewer(
                     detectDragGestures(
                         onDragStart = { _ ->
                             val currentZoom = zoomableState.zoomFraction
-                            if (currentZoom != null) {
-                                if (currentZoom <= 1f) {
-                                    isDragging = true
-                                 }
+                            if (currentZoom != null && currentZoom <= 1f) {
+                                isDragging = true
                             }
                         },
                         onDragEnd = {
@@ -558,24 +606,21 @@ private fun SharedTransitionScope.FullScreenImageViewer(
                         },
                         onDrag = { _, dragAmount ->
                             val currentZoom = zoomableState.zoomFraction
-                            if (currentZoom != null) {
-                                if (currentZoom <= 1f && isDragging) {
-                                    dragOffsetY += dragAmount.y * 0.3f
-                                }
+                            if (currentZoom != null && currentZoom <= 1f && isDragging) {
+                                dragOffsetY += dragAmount.y * 0.3f
                             }
                         }
                     )
                 }
                 .sharedElement(
+                    // Matches the key in PromptDetailContent: "image-${id}"
                     sharedContentState = rememberSharedContentState(key = "image-$promptId"),
                     animatedVisibilityScope = animatedVisibilityScope
                 ),
             state = zoomableImageState,
             onLongClick = {
                 val currentZoom = zoomableState.zoomFraction
-                if (currentZoom != null) {
-                    if (currentZoom <= 1f) onDismiss()
-                }
+                if (currentZoom != null && currentZoom <= 1f) onDismiss()
             }
         )
     }

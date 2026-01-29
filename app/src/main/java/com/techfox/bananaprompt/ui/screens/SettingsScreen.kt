@@ -13,20 +13,27 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,14 +75,13 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
     var selectedZipUriForImport by remember { mutableStateOf<Uri?>(null) }
 
     var geminiApiKey by remember { mutableStateOf("") }
-    var geminiModelName by remember { mutableStateOf("gemini-1.5-flash") } // Default model
+    var geminiModelName by remember { mutableStateOf("gemini-1.5-flash") }
 
     LaunchedEffect(Unit) {
         geminiApiKey = sharedPreferences.getString(KEY_GEMINI_API_KEY, "") ?: ""
         geminiModelName = sharedPreferences.getString(KEY_GEMINI_MODEL_NAME, "gemini-1.5-flash")
             ?: "gemini-1.5-flash"
     }
-
 
     val zipExportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/zip"),
@@ -149,15 +155,12 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
     if (showZipImportConfirmDialog && selectedZipUriForImport != null) {
         AlertDialog(
             onDismissRequest = {
-                showZipImportConfirmDialog = false
-                selectedZipUriForImport = null
             },
             title = { Text("Confirm Import") },
             text = { Text("Importing from ZIP will replace all current prompts and images. This action cannot be undone. Continue?") },
             confirmButton = {
-                TextButton(
+                FilledTonalButton(
                     onClick = {
-                        showZipImportConfirmDialog = false
                         val importUri = selectedZipUriForImport!!
                         try {
                             val imagesDir = File(context.filesDir, "images")
@@ -183,9 +186,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                                             if (imageName.isNotBlank()) {
                                                 val outputFile = File(appImagesDir, imageName)
                                                 FileOutputStream(outputFile).use { fos ->
-                                                    zis.copyTo(
-                                                        fos
-                                                    )
+                                                    zis.copyTo(fos)
                                                 }
                                             }
                                         }
@@ -222,7 +223,6 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                                 Toast.LENGTH_LONG
                             ).show()
                         } finally {
-                            selectedZipUriForImport = null
                         }
                     }
                 ) { Text("Confirm") }
@@ -230,8 +230,6 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             dismissButton = {
                 TextButton(
                     onClick = {
-                        showZipImportConfirmDialog = false
-                        selectedZipUriForImport = null
                     }
                 ) { Text("Cancel") }
             }
@@ -250,7 +248,11 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                             fontWeight = FontWeight.Bold
                         )
                     )
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface
+                )
             )
         }
     ) { innerPadding ->
@@ -260,64 +262,130 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 .padding(innerPadding)
                 .padding(16.dp)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text("Manage your data.", style = MaterialTheme.typography.titleMedium)
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
+            // Data Management Card
+            Card(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp) // Add spacing between buttons
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                ),
+                shape = MaterialTheme.shapes.large
             ) {
-                Button(
-                    onClick = { zipExportLauncher.launch("BananaPrompts_Export.zip") },
-                    modifier = Modifier
-                        .weight(1f) // Distribute width
-                        .height(48.dp)
-                ) { Text("Backup") }
-                Button(
-                    onClick = { zipImportLauncher.launch(arrayOf("application/zip")) },
-                    modifier = Modifier
-                        .weight(1f) // Distribute width
-                        .height(48.dp)
-                ) { Text("Restore") }
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Data Management",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    Text(
+                        "Backup and restore your prompts and images",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        FilledTonalButton(
+                            onClick = { zipExportLauncher.launch("BananaPrompts_Export.zip") },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.FileUpload,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.size(8.dp))
+                            Text("Backup")
+                        }
+
+                        FilledTonalButton(
+                            onClick = { zipImportLauncher.launch(arrayOf("application/zip")) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.FileDownload,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.size(8.dp))
+                            Text("Restore")
+                        }
+                    }
+                }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-            HorizontalDivider()
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Text("Gemini AI Settings", style = MaterialTheme.typography.titleMedium)
-            Spacer(modifier = Modifier.height(8.dp))
-
-            OutlinedTextField(
-                value = geminiApiKey,
-                onValueChange = {
-                    geminiApiKey = it
-                    sharedPreferences.edit { putString(KEY_GEMINI_API_KEY, it) }
-                },
-                label = { Text("Gemini API Key") },
+            // Gemini AI Settings Card
+            Card(
                 modifier = Modifier.fillMaxWidth(),
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                singleLine = true
-            )
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                ),
+                shape = MaterialTheme.shapes.large
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Gemini AI Settings",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
 
-            OutlinedTextField(
-                value = geminiModelName,
-                onValueChange = {
-                    geminiModelName = it
-                    sharedPreferences.edit { putString(KEY_GEMINI_MODEL_NAME, it) }
-                },
-                label = { Text("Gemini Model Name") },
-                placeholder = { Text("e.g., gemini-1.5-flash") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true
-            )
-            Text(
-                text = "Your API Key is stored locally. For security, don't share this key with anyone.",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(top = 8.dp)
-            )
+                    OutlinedTextField(
+                        value = geminiApiKey,
+                        onValueChange = {
+                            geminiApiKey = it
+                            sharedPreferences.edit { putString(KEY_GEMINI_API_KEY, it) }
+                        },
+                        label = { Text("API Key") },
+                        placeholder = { Text("Enter your Gemini API key") },
+                        modifier = Modifier.fillMaxWidth(),
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        singleLine = true,
+                    )
+
+                    OutlinedTextField(
+                        value = geminiModelName,
+                        onValueChange = {
+                            geminiModelName = it
+                            sharedPreferences.edit { putString(KEY_GEMINI_MODEL_NAME, it) }
+                        },
+                        label = { Text("Model Name") },
+                        placeholder = { Text("gemini-1.5-flash") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                    )
+
+                    Text(
+                        text = "Your API key is stored locally and securely. Never share it with anyone.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
     }
 }

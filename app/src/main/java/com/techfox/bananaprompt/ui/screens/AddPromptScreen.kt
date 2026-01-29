@@ -22,13 +22,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -186,7 +185,9 @@ fun AddPromptScreen(navController: NavController, modifier: Modifier = Modifier)
                 enabled = promptText.isNotBlank() && !isGeneratingTitle
             ) {
                 if (isGeneratingTitle) {
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                    CircularWavyProgressIndicator(
+                        modifier = Modifier.size(24.dp)
+                    )
                 } else {
                     Icon(Icons.Filled.AutoAwesome, contentDescription = "Generate name with Gemini")
                 }
@@ -218,7 +219,7 @@ fun AddPromptScreen(navController: NavController, modifier: Modifier = Modifier)
                 contentScale = ContentScale.Crop // Changed to Crop to better fill the clipped shape
             )
             Spacer(modifier = Modifier.height(8.dp))
-            OutlinedButton(
+            FilledTonalButton(
                 onClick = { selectedImageUri = null },
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -233,7 +234,7 @@ fun AddPromptScreen(navController: NavController, modifier: Modifier = Modifier)
         }
         Spacer(modifier = Modifier.height(16.dp))
 
-        Button(
+        FilledTonalButton(
             onClick = { imagePickerLauncher.launch("image/*") },
             modifier = Modifier
                 .fillMaxWidth()
@@ -243,7 +244,7 @@ fun AddPromptScreen(navController: NavController, modifier: Modifier = Modifier)
         }
         Spacer(modifier = Modifier.height(24.dp))
 
-        Button(
+        FilledTonalButton(
             onClick = {
                 if (title.isBlank() || promptText.isBlank()) {
                     Toast.makeText(
@@ -251,7 +252,7 @@ fun AddPromptScreen(navController: NavController, modifier: Modifier = Modifier)
                         "Name and Banana cannot be empty",
                         Toast.LENGTH_LONG
                     ).show()
-                    return@Button
+                    return@FilledTonalButton
                 }
                 var finalPreviewImageIdentifier = ""
                 if (selectedImageUri != null) {
@@ -277,7 +278,7 @@ fun AddPromptScreen(navController: NavController, modifier: Modifier = Modifier)
                             "Error saving avatar: ${e.message}",
                             Toast.LENGTH_LONG
                         ).show()
-                        return@Button
+                        return@FilledTonalButton
                     }
                 }
                 val newPrompt = Prompt(
