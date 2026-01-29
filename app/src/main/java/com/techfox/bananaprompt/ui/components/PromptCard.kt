@@ -136,7 +136,7 @@ fun PromptCard(
                                     sharedContentState = rememberSharedContentState(key = "gradient-${prompt.id}"),
                                     animatedVisibilityScope = animatedVisibilityScope,
                                     resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillBounds),
-                                    zIndexInOverlay = 1f // Travel with the image
+                                    zIndexInOverlay = 1f
                                 )
                                 .background(
                                     Brush.verticalGradient(
@@ -167,12 +167,11 @@ fun PromptCard(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                // Added sharedBounds to gradient overlay
                                 .sharedBounds(
                                     sharedContentState = rememberSharedContentState(key = "gradient-${prompt.id}"),
                                     animatedVisibilityScope = animatedVisibilityScope,
                                     resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillBounds),
-                                    zIndexInOverlay = 1f // Travel with the image
+                                    zIndexInOverlay = 1f
                                 )
                                 .background(
                                     Brush.verticalGradient(
@@ -213,7 +212,6 @@ fun PromptCard(
                                 .padding(8.dp)
                                 .size(20.dp)
                         )
-                    }
                     }
 
                     if (isPinned) {
