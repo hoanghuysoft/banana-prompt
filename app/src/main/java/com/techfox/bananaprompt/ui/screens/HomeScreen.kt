@@ -138,9 +138,16 @@ fun HomeScreen(
         }
     }
 
-    val regularPrompts by remember(processedPrompts) {
+    val pinnedPromptsList by remember(processedPrompts, pinnedPromptIds) {
         derivedStateOf {
-            if (featuredPrompts.isEmpty()) processedPrompts else processedPrompts - featuredPrompts.toSet()
+            processedPrompts.filter { pinnedPromptIds.contains(it.id) }
+        }
+    }
+
+    val regularPrompts by remember(processedPrompts, featuredPrompts, pinnedPromptsList) {
+        derivedStateOf {
+            val excluded = (featuredPrompts + pinnedPromptsList).toSet()
+            if (excluded.isEmpty()) processedPrompts else processedPrompts - excluded
         }
     }
 
@@ -259,6 +266,55 @@ fun HomeScreen(
                         .fillMaxSize()
                         .weight(1f)
                 ) {
+
+                if (pinnedPromptsList.isNotEmpty()) {
+                    item(span = { GridItemSpan(this.maxLineSpan) }) {
+                        Column {
+                            Text(
+                                text = "Pinned",
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontWeight = FontWeight.Bold
+                                )
+                            )
+                            Text(
+                                text = "Your favorite prompts",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                    item(span = { GridItemSpan(this.maxLineSpan) }) {
+                        HorizontalMultiBrowseCarousel(
+                            state = rememberCarouselState { pinnedPromptsList.size },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .wrapContentHeight()
+                                .padding(vertical = 8.dp),
+                            preferredItemWidth = 280.dp,
+                            itemSpacing = 8.dp,
+                            contentPadding = PaddingValues(horizontal = 0.dp)
+                        ) { index ->
+                            val prompt = pinnedPromptsList[index]
+                            PromptCard(
+                                prompt = prompt,
+                                onClick = {
+                                    navController.navigate(
+                                        Screen.PromptDetail.createRoute(prompt.id)
+                                    )
+                                },
+                                onLongClick = {
+                                    selectedPromptForPin = prompt
+                                },
+                                isPinned = true,
+                                sharedTransitionScope = sharedTransitionScope,
+                                animatedVisibilityScope = animatedVisibilityScope
+                            )
+                        }
+                    }
+                    item(span = { GridItemSpan(this.maxLineSpan) }) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                }
+
                 if (featuredPrompts.isNotEmpty()) {
                     item(span = { GridItemSpan(this.maxLineSpan) }) {
                         Column {
