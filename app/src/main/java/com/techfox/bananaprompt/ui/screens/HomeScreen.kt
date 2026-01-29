@@ -291,7 +291,7 @@ fun HomeScreen(
                                 .padding(vertical = 8.dp),
                             preferredItemWidth = 220.dp,
                             itemSpacing = 8.dp,
-                            contentPadding = PaddingValues(horizontal = 16.dp)
+                            contentPadding = PaddingValues(horizontal = 0.dp)
                         ) { index ->
                             val prompt = pinnedPromptsList[index]
                             PromptCard(
@@ -342,7 +342,7 @@ fun HomeScreen(
                                 .padding(vertical = 8.dp),
                             preferredItemWidth = 220.dp,
                             itemSpacing = 8.dp,
-                            contentPadding = PaddingValues(horizontal = 16.dp)
+                            contentPadding = PaddingValues(horizontal = 0.dp)
                         ) { index ->
                             val prompt = featuredPrompts[index]
                             PromptCard(
