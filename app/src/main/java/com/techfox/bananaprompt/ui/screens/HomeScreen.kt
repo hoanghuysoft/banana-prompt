@@ -102,10 +102,8 @@ fun HomeScreen(
     var isLoading by remember { mutableStateOf(true) }
     var selectedPromptForPin by remember { mutableStateOf<Prompt?>(null) }
 
-    val searchFieldState = rememberTextFieldState()
-    var searchBarActive by rememberSaveable { mutableStateOf(false) }
-    val keyboardController = LocalSoftwareKeyboardController.current
-    val focusManager = LocalFocusManager.current
+    var selectedPromptForPin by remember { mutableStateOf<Prompt?>(null) }
+
 
     var selectedSortOption by remember { mutableStateOf(SortOption.LatestFirst) }
     var sortDropdownExpanded by remember { mutableStateOf(false) }
@@ -117,18 +115,10 @@ fun HomeScreen(
         isLoading = false
     }
 
-    val currentSearchQuery = searchFieldState.text.toString()
-
-    val processedPrompts by remember(prompts, currentSearchQuery, selectedSortOption) {
+    val processedPrompts by remember(prompts, selectedSortOption) {
         derivedStateOf {
-            val filtered = if (currentSearchQuery.isBlank()) {
-                prompts
-            } else {
-                prompts.filter {
-                    it.title.contains(currentSearchQuery, ignoreCase = true) ||
-                            it.promptText.contains(currentSearchQuery, ignoreCase = true)
-                }
-            }
+            val filtered = prompts
+
 
             when (selectedSortOption) {
                 SortOption.LatestFirst -> filtered.sortedByDescending {
@@ -154,20 +144,7 @@ fun HomeScreen(
         }
     }
 
-    val searchSuggestions by remember(currentSearchQuery, prompts) {
-        derivedStateOf {
-            if (currentSearchQuery.isBlank() && searchBarActive) {
-                emptyList()
-            } else if (currentSearchQuery.isNotBlank()) {
-                prompts.filter {
-                    it.title.contains(currentSearchQuery, ignoreCase = true) ||
-                            it.promptText.contains(currentSearchQuery, ignoreCase = true)
-                }.take(5)
-            } else {
-                emptyList()
-            }
-        }
-    }
+
 
     // Featured prompts: pinned prompts (up to 10) or high copy count prompts (>= 10)
     val featuredPrompts by remember(processedPrompts, pinnedPromptIds) {
@@ -227,80 +204,23 @@ fun HomeScreen(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        Box(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 8.dp)
-                .animateContentSize()
-                .padding(horizontal = if (!searchBarActive) 16.dp else 0.dp)
-                .semantics { isTraversalGroup = true }
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            SearchBar(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .semantics { traversalIndex = -1f },
-                inputField = {
-                    SearchBarDefaults.InputField(
-                        query = searchFieldState.text.toString(),
-                        onQueryChange = { searchFieldState.edit { replace(0, length, it) } },
-                        onSearch = {
-                            searchBarActive = false
-                            keyboardController?.hide()
-                            focusManager.clearFocus()
-                        },
-                        expanded = searchBarActive,
-                        onExpandedChange = { searchBarActive = it },
-                        placeholder = { Text("Search Prompts") },
-                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = "Search") },
-                        trailingIcon = {
-                            if (searchFieldState.text.isNotBlank()) {
-                                IconButton(onClick = {
-                                    searchFieldState.edit {
-                                        replace(0, length, "")
-                                    }
-                                }) {
-                                    Icon(Icons.Filled.Clear, contentDescription = "Clear search")
-                                }
-                            }
-                        }
-                    )
-                },
-                expanded = searchBarActive,
-                onExpandedChange = {
-                    searchBarActive = it
-                    if (!it) {
-                        focusManager.clearFocus()
-                        keyboardController?.hide()
-                    }
-                },
-            ) {
-                if (searchSuggestions.isNotEmpty()) {
-                    searchSuggestions.forEach { suggestionPrompt ->
-                        ListItem(
-                            headlineContent = { Text(suggestionPrompt.title) },
-                            supportingContent = { Text(suggestionPrompt.promptText, maxLines = 1) },
-                            modifier = Modifier
-                                .clickable {
-                                    searchFieldState.edit {
-                                        replace(0, length, suggestionPrompt.title)
-                                    }
-                                    searchBarActive = false
-                                    keyboardController?.hide()
-                                    focusManager.clearFocus()
-                                }
-                                .fillMaxWidth()
-                        )
-                    }
-                } else if (currentSearchQuery.isNotBlank()) {
-                    Text(
-                        text = "No suggestions found",
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .align(Alignment.CenterHorizontally)
-                    )
-                }
-            }
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(id = com.techfox.bananaprompt.R.mipmap.ic_launcher_foreground),
+                contentDescription = "App Logo",
+                modifier = Modifier.size(48.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "Banana",
+                style = MaterialTheme.typography.displaySmall,
+                fontWeight = FontWeight.Bold
+            )
         }
 
         if (isLoading) {
@@ -352,34 +272,7 @@ fun HomeScreen(
                     }
                 }
             }
-        } else if (currentSearchQuery.isNotBlank() && processedPrompts.isEmpty() && !searchBarActive) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f)
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        Icons.Filled.Search,
-                        contentDescription = "No Results",
-                        modifier = Modifier.size(64.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        "No prompts found",
-                        style = MaterialTheme.typography.headlineSmall,
-                        textAlign = TextAlign.Center
-                    )
-                    Text(
-                        "Try a different search term.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
+
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),

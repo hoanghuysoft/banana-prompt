@@ -17,10 +17,13 @@ import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.techfox.bananaprompt.R
 import com.techfox.bananaprompt.navigation.Screen
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.ui.graphics.vector.ImageVector
 
 data class BottomNavItem(
     val label: String,
-    @DrawableRes val avdIconRes: Int,
+    val icon: Any,
     val screen: Screen
 )
 
@@ -29,6 +32,7 @@ data class BottomNavItem(
 fun AppBottomNavigationBar(navController: NavController) {
     val items = listOf(
         BottomNavItem("Home", R.drawable.avd_home_transition, Screen.Home),
+        BottomNavItem("Search", Icons.Filled.Search, Screen.Search),
         BottomNavItem("Editor", R.drawable.avd_add_transition, Screen.AddPrompt),
         BottomNavItem("Settings", R.drawable.avd_settings_transition, Screen.Settings)
     )
@@ -44,11 +48,18 @@ fun AppBottomNavigationBar(navController: NavController) {
 
             NavigationBarItem(
                 icon = {
-                    val image = AnimatedImageVector.animatedVectorResource(item.avdIconRes)
-                    Icon(
-                        painter = rememberAnimatedVectorPainter(image, atEnd = isSelected),
-                        contentDescription = item.label
-                    )
+                    if (item.icon is Int) {
+                        val image = AnimatedImageVector.animatedVectorResource(item.icon)
+                        Icon(
+                            painter = rememberAnimatedVectorPainter(image, atEnd = isSelected),
+                            contentDescription = item.label
+                        )
+                    } else if (item.icon is ImageVector) {
+                        Icon(
+                            imageVector = item.icon,
+                            contentDescription = item.label
+                        )
+                    }
                 },
                 label = {
                     Text(
