@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
                         navController = navController,
                         modifier = Modifier.padding(innerPadding),
                         onNavigationVisibilityChanged = { isVisible ->
+                            isNavigationVisible = isVisible
                         }
                     )
                 }
