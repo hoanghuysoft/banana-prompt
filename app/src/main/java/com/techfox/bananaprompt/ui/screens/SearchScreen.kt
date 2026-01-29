@@ -199,7 +199,8 @@ fun SearchScreen(
                         onLongClick = { },
                         isPinned = pinnedPromptIds.contains(prompt.id),
                         sharedTransitionScope = sharedTransitionScope,
-                        animatedVisibilityScope = animatedVisibilityScope
+                        animatedVisibilityScope = animatedVisibilityScope,
+                        modifier = Modifier.height(260.dp)
                     )
                 }
             }

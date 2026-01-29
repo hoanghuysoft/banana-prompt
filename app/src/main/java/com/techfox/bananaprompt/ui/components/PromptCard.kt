@@ -80,7 +80,6 @@ fun PromptCard(
     with(sharedTransitionScope) {
         Card(
             modifier = modifier
-                .height(280.dp)
                 .sharedBounds(
                     sharedContentState = rememberSharedContentState(key = "container-${prompt.id}"),
                     animatedVisibilityScope = animatedVisibilityScope,
@@ -114,7 +113,7 @@ fun PromptCard(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(140.dp)
+                        .weight(1f)
                         .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
                 ) {
                     if (imageModel != null && imageModel.exists()) {
@@ -238,7 +237,7 @@ fun PromptCard(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(140.dp)
+                        .weight(1f)
                         .padding(16.dp),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {

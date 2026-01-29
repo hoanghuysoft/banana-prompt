@@ -289,9 +289,9 @@ fun HomeScreen(
                                 .fillMaxWidth()
                                 .wrapContentHeight()
                                 .padding(vertical = 8.dp),
-                            preferredItemWidth = 280.dp,
+                            preferredItemWidth = 220.dp,
                             itemSpacing = 8.dp,
-                            contentPadding = PaddingValues(horizontal = 0.dp)
+                            contentPadding = PaddingValues(horizontal = 16.dp)
                         ) { index ->
                             val prompt = pinnedPromptsList[index]
                             PromptCard(
@@ -304,6 +304,9 @@ fun HomeScreen(
                                 onLongClick = {
                                     selectedPromptForPin = prompt
                                 },
+                                modifier = Modifier
+                                    .height(260.dp)
+                                    .maskClip(MaterialTheme.shapes.extraLarge),
                                 isPinned = true,
                                 sharedTransitionScope = sharedTransitionScope,
                                 animatedVisibilityScope = animatedVisibilityScope
@@ -337,9 +340,9 @@ fun HomeScreen(
                                 .fillMaxWidth()
                                 .wrapContentHeight()
                                 .padding(vertical = 8.dp),
-                            preferredItemWidth = 280.dp,
+                            preferredItemWidth = 220.dp,
                             itemSpacing = 8.dp,
-                            contentPadding = PaddingValues(horizontal = 0.dp)
+                            contentPadding = PaddingValues(horizontal = 16.dp)
                         ) { index ->
                             val prompt = featuredPrompts[index]
                             PromptCard(
@@ -352,6 +355,9 @@ fun HomeScreen(
                                 onLongClick = {
                                     selectedPromptForPin = prompt
                                 },
+                                modifier = Modifier
+                                    .height(260.dp)
+                                    .maskClip(MaterialTheme.shapes.extraLarge),
                                 isPinned = pinnedPromptIds.contains(prompt.id),
                                 sharedTransitionScope = sharedTransitionScope,
                                 animatedVisibilityScope = animatedVisibilityScope
@@ -436,7 +442,8 @@ fun HomeScreen(
                         isPinned = pinnedPromptIds.contains(prompt.id),
                         // Pass scopes here
                         sharedTransitionScope = sharedTransitionScope,
-                        animatedVisibilityScope = animatedVisibilityScope
+                        animatedVisibilityScope = animatedVisibilityScope,
+                        modifier = Modifier.height(260.dp)
                     )
                 }
                 }
