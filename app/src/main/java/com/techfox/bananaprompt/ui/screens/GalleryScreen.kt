@@ -47,10 +47,13 @@ import com.techfox.bananaprompt.data.Prompt
 import com.techfox.bananaprompt.data.PromptRepository
 import com.techfox.bananaprompt.navigation.Screen
 
+import java.io.File
+import androidx.compose.ui.platform.LocalContext
+
 data class GalleryImage(
     val promptId: String,
     val promptTitle: String,
-    val imageUri: String
+    val imagePath: String
 )
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -77,7 +80,7 @@ fun GalleryScreen(
                 GalleryImage(
                     promptId = prompt.id,
                     promptTitle = prompt.title,
-                    imageUri = prompt.previewImage
+                    imagePath = prompt.previewImage
                 )
             }
     }
@@ -152,8 +155,11 @@ fun GalleryScreen(
                     .weight(1f)
             ) {
                 items(galleryImages) { galleryImage ->
+                    val imageFile = remember(galleryImage.imagePath) {
+                        File(context.filesDir, "images/${galleryImage.imagePath}")
+                    }
                     Image(
-                        painter = rememberAsyncImagePainter(galleryImage.imageUri),
+                        painter = rememberAsyncImagePainter(model = imageFile),
                         contentDescription = galleryImage.promptTitle,
                         modifier = Modifier
                             .aspectRatio(1f)
