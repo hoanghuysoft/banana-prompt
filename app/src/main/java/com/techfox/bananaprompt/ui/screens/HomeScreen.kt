@@ -17,11 +17,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
+import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Android
@@ -35,6 +37,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -129,19 +132,16 @@ fun HomeScreen(
 
 
 
-    // Featured prompts: pinned prompts (up to 10) or high copy count prompts (>= 10)
-    val featuredPrompts by remember(processedPrompts, pinnedPromptIds) {
+    // Featured prompts: top copied prompts (>= 10 copies), up to 5
+    val featuredPrompts by remember(processedPrompts) {
         derivedStateOf {
-            val pinned = processedPrompts.filter { pinnedPromptIds.contains(it.id) }.take(10)
-            pinned.ifEmpty {
-                processedPrompts.filter { it.copyCount >= 10 }
-                    .sortedByDescending { it.copyCount }
-                    .take(5)
-            }
+            processedPrompts.filter { it.copyCount >= 10 }
+                .sortedByDescending { it.copyCount }
+                .take(5)
         }
     }
 
-    val regularPrompts by remember(processedPrompts, featuredPrompts) {
+    val regularPrompts by remember(processedPrompts) {
         derivedStateOf {
             if (featuredPrompts.isEmpty()) processedPrompts else processedPrompts - featuredPrompts.toSet()
         }
@@ -158,7 +158,7 @@ fun HomeScreen(
 
     selectedPromptForPin?.let { prompt ->
         AlertDialog(
-            onDismissRequest = { },
+            onDismissRequest = { selectedPromptForPin = null },
             title = { Text(if (pinnedPromptIds.contains(prompt.id)) "Unpin Prompt?" else "Pin Prompt?") },
             text = {
                 if (pinnedPromptIds.contains(prompt.id)) {
@@ -173,159 +173,136 @@ fun HomeScreen(
                 if (pinnedPromptIds.size < 10 || pinnedPromptIds.contains(prompt.id)) {
                     TextButton(onClick = {
                         togglePin(prompt)
+                        selectedPromptForPin = null
                     }) {
                         Text(if (pinnedPromptIds.contains(prompt.id)) "Unpin" else "Pin")
                     }
                 }
             },
             dismissButton = {
-                TextButton(onClick = { }) {
+                TextButton(onClick = { selectedPromptForPin = null }) {
                     Text("Cancel")
                 }
             }
         )
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp, 24.dp, 16.dp, 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            androidx.compose.foundation.Image(
-                painter = androidx.compose.ui.res.painterResource(id = com.techfox.bananaprompt.R.mipmap.ic_launcher_foreground),
-                contentDescription = "App Logo",
-                modifier = Modifier.size(48.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = "Banana",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-        }
-
-        if (isLoading) {
-            Box(
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f)
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .padding(16.dp, 24.dp, 16.dp, 8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                CircularProgressIndicator()
+                androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(id = com.techfox.bananaprompt.R.mipmap.ic_launcher_foreground),
+                    contentDescription = "App Logo",
+                    modifier = Modifier.size(48.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Banana",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
             }
-        } else if (prompts.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f)
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        Icons.Filled.Android,
-                        contentDescription = "No Prompts",
-                        modifier = Modifier.size(64.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        "You're new. There is nothing here, yet.",
-                        style = MaterialTheme.typography.headlineSmall,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        "Get started by adding your first AI prompt in the Editor.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(modifier = Modifier.height(24.dp))
-                    ElevatedButton(onClick = { navController.navigate(Screen.AddPrompt.route) }) {
+
+            if (isLoading) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .weight(1f)
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
+            } else if (prompts.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .weight(1f)
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(
-                            Icons.Filled.Add,
-                            contentDescription = "Add Prompt",
-                            modifier = Modifier.size(18.dp)
+                            Icons.Filled.Android,
+                            contentDescription = "No Prompts",
+                            modifier = Modifier.size(64.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Add New Prompt")
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            "You're new. There is nothing here, yet.",
+                            style = MaterialTheme.typography.headlineSmall,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            "Get started by adding your first AI prompt.",
+                            style = MaterialTheme.typography.bodyLarge,
+                            textAlign = TextAlign.Center
+                        )
                     }
                 }
-            }
-
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = 8.dp,
-                    bottom = 16.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f)
-            ) {
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 8.dp,
+                        bottom = 80.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .weight(1f)
+                ) {
                 if (featuredPrompts.isNotEmpty()) {
                     item(span = { GridItemSpan(this.maxLineSpan) }) {
                         Column {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Featured Prompts",
-                                        style = MaterialTheme.typography.titleLarge.copy(
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    )
-                                    Text(
-                                        text = if (pinnedPromptIds.isNotEmpty()) "Your pinned prompts" else "Most copied prompts",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                    )
-                                }
-                                if (pinnedPromptIds.isNotEmpty()) {
-                                    Icon(
-                                        Icons.Filled.PushPin,
-                                        contentDescription = "Pinned",
-                                        modifier = Modifier.size(20.dp),
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                            }
+                            Text(
+                                text = "Featured Prompts",
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontWeight = FontWeight.Bold
+                                )
+                            )
+                            Text(
+                                text = "Most copied prompts",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
                         }
                     }
                     item(span = { GridItemSpan(this.maxLineSpan) }) {
-                        LazyRow(
-                            contentPadding = PaddingValues(vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            items(featuredPrompts) { prompt ->
-                                Box {
-                                    PromptCard(
-                                        prompt = prompt,
-                                        onClick = {
-                                            navController.navigate(
-                                                Screen.PromptDetail.createRoute(prompt.id)
-                                            )
-                                        },
-                                        onLongClick = {
-                                        },
-                                        modifier = Modifier.width(280.dp),
-                                        isPinned = pinnedPromptIds.contains(prompt.id),
-                                        // Pass scopes here
-                                        sharedTransitionScope = sharedTransitionScope,
-                                        animatedVisibilityScope = animatedVisibilityScope
+                        HorizontalMultiBrowseCarousel(
+                            state = rememberCarouselState { featuredPrompts.size },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .wrapContentHeight()
+                                .padding(vertical = 8.dp),
+                            preferredItemWidth = 280.dp,
+                            itemSpacing = 8.dp,
+                            contentPadding = PaddingValues(horizontal = 0.dp)
+                        ) { index ->
+                            val prompt = featuredPrompts[index]
+                            PromptCard(
+                                prompt = prompt,
+                                onClick = {
+                                    navController.navigate(
+                                        Screen.PromptDetail.createRoute(prompt.id)
                                     )
-                                }
-                            }
+                                },
+                                onLongClick = {
+                                    selectedPromptForPin = prompt
+                                },
+                                isPinned = pinnedPromptIds.contains(prompt.id),
+                                sharedTransitionScope = sharedTransitionScope,
+                                animatedVisibilityScope = animatedVisibilityScope
+                            )
                         }
                     }
                     item(span = { GridItemSpan(this.maxLineSpan) }) {
@@ -401,6 +378,7 @@ fun HomeScreen(
                             navController.navigate(Screen.PromptDetail.createRoute(prompt.id))
                         },
                         onLongClick = {
+                            selectedPromptForPin = prompt
                         },
                         isPinned = pinnedPromptIds.contains(prompt.id),
                         // Pass scopes here
@@ -408,7 +386,21 @@ fun HomeScreen(
                         animatedVisibilityScope = animatedVisibilityScope
                     )
                 }
+                }
             }
+        }
+
+        FloatingActionButton(
+            onClick = { navController.navigate(Screen.AddPrompt.route) },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(16.dp),
+            containerColor = MaterialTheme.colorScheme.primary
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Add,
+                contentDescription = "Add Prompt"
+            )
         }
     }
 }

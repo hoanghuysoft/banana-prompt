@@ -23,6 +23,7 @@ import com.techfox.bananaprompt.ui.screens.SettingsScreen
 sealed class Screen(val route: String) {
     object Home : Screen("home")
     object Search : Screen("search")
+    object Gallery : Screen("gallery")
     object AddPrompt : Screen("add_prompt")
     object PromptDetail : Screen("prompt_detail/{promptId}") {
         fun createRoute(promptId: String) = "prompt_detail/$promptId"
@@ -72,7 +73,7 @@ fun AppNavHost(
             }
 
             composable(Screen.AddPrompt.route) {
-                onNavigationVisibilityChanged(true)
+                onNavigationVisibilityChanged(false)
                 AddPromptScreen(navController = navController)
             }
 
@@ -93,6 +94,29 @@ fun AppNavHost(
             ) {
                 onNavigationVisibilityChanged(true)
                 com.techfox.bananaprompt.ui.screens.SearchScreen(
+                    navController = navController,
+                    sharedTransitionScope = this@SharedTransitionLayout,
+                    animatedVisibilityScope = this@composable
+                )
+            }
+
+            composable(
+                Screen.Gallery.route,
+                enterTransition = {
+                    slideInHorizontally(initialOffsetX = { 300 }) + fadeIn()
+                },
+                exitTransition = {
+                    slideOutHorizontally(targetOffsetX = { -300 }) + fadeOut()
+                },
+                popEnterTransition = {
+                    slideInHorizontally(initialOffsetX = { -300 }) + fadeIn()
+                },
+                popExitTransition = {
+                    slideOutHorizontally(targetOffsetX = { 300 }) + fadeOut()
+                }
+            ) {
+                onNavigationVisibilityChanged(true)
+                com.techfox.bananaprompt.ui.screens.GalleryScreen(
                     navController = navController,
                     sharedTransitionScope = this@SharedTransitionLayout,
                     animatedVisibilityScope = this@composable

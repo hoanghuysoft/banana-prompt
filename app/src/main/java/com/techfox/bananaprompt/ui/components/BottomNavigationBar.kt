@@ -18,6 +18,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import com.techfox.bananaprompt.R
 import com.techfox.bananaprompt.navigation.Screen
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.graphics.vector.ImageVector
 
@@ -33,7 +34,7 @@ fun AppBottomNavigationBar(navController: NavController) {
     val items = listOf(
         BottomNavItem("Home", R.drawable.avd_home_transition, Screen.Home),
         BottomNavItem("Search", Icons.Filled.Search, Screen.Search),
-        BottomNavItem("Editor", R.drawable.avd_add_transition, Screen.AddPrompt),
+        BottomNavItem("Gallery", Icons.Filled.Image, Screen.Gallery),
         BottomNavItem("Settings", R.drawable.avd_settings_transition, Screen.Settings)
     )
 
