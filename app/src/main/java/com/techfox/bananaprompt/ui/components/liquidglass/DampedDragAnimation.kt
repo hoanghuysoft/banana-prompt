@@ -5,16 +5,17 @@ import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
-import androidx.compose.ui.util.lerp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -22,6 +23,7 @@ import kotlinx.coroutines.launch
  * A damped drag animation utility for smooth tab selection with physics-based animations.
  * Inspired by the Kyant Backdrop catalog implementation.
  */
+@Stable
 class DampedDragAnimation(
     private val animationScope: CoroutineScope,
     initialValue: Float,
@@ -35,58 +37,54 @@ class DampedDragAnimation(
 ) {
     private val valueAnimation = Animatable(initialValue)
     private val scaleAnimation = Animatable(initialScale)
+    private val pressAnimatable = Animatable(0f)
     private val velocityTracker = VelocityTracker()
-    
+
     val value: Float get() = valueAnimation.value
+
     var targetValue: Float by mutableFloatStateOf(initialValue)
         private set
-    
+
     val scaleX: Float get() = scaleAnimation.value
     val scaleY: Float get() = scaleAnimation.value
-    
-    var pressProgress: Float by mutableFloatStateOf(0f)
-        private set
-    
+
+    val pressProgress: Float get() = pressAnimatable.value
+
     var velocity: Float by mutableFloatStateOf(0f)
         private set
-    
-    private val pressAnimatable = Animatable(0f)
-    
+
+    private val animSpec: AnimationSpec<Float> = spring(0.6f, 400f, visibilityThreshold)
+
     val modifier: Modifier = Modifier
-        .pointerInput(animationScope) {
-            val animSpec: AnimationSpec<Float> = spring(0.6f, 400f, visibilityThreshold)
+        .pointerInput(Unit) {
             awaitEachGesture {
-                // Press down
-                val down = awaitFirstDown()
+                val down = awaitFirstDown(requireUnconsumed = false)
+                
+                // Start press animation
                 onDragStarted()
                 animationScope.launch {
                     pressAnimatable.animateTo(1f, animSpec)
-                    pressProgress = pressAnimatable.value
                 }
                 animationScope.launch {
                     scaleAnimation.animateTo(pressedScale, animSpec)
                 }
                 
-                // Wait for drag or release
-                var lastPosition = down.position
+                velocityTracker.resetTracking()
+                velocityTracker.addPosition(down.uptimeMillis, down.position)
+                
                 try {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull() ?: break
-                        if (!change.pressed) break
-                        
-                        val dragAmount = change.position - lastPosition
-                        lastPosition = change.position
+                    drag(down.id) { change: PointerInputChange ->
+                        val dragAmount = change.positionChange()
                         velocityTracker.addPosition(change.uptimeMillis, change.position)
-                        onDrag(change.position, dragAmount)
                         velocity = velocityTracker.calculateVelocity().x / 1000f
+                        onDrag(change.position, dragAmount)
+                        change.consume()
                     }
                 } finally {
-                    // Release
+                    // Release - end press animation
                     onDragStopped()
                     animationScope.launch {
                         pressAnimatable.animateTo(0f, animSpec)
-                        pressProgress = pressAnimatable.value
                     }
                     animationScope.launch {
                         scaleAnimation.animateTo(initialScale, animSpec)
@@ -95,14 +93,14 @@ class DampedDragAnimation(
                 }
             }
         }
-    
+
     fun updateValue(newValue: Float) {
         targetValue = newValue.coerceIn(valueRange)
         animationScope.launch {
             valueAnimation.snapTo(targetValue)
         }
     }
-    
+
     fun animateToValue(newValue: Float) {
         targetValue = newValue.coerceIn(valueRange)
         animationScope.launch {

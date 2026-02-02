@@ -7,13 +7,16 @@ import androidx.compose.animation.graphics.ExperimentalAnimationGraphicsApi
 import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -38,6 +41,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -45,6 +49,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -108,26 +113,28 @@ fun LiquidGlassBottomNavigationBar(
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
-    
+
     // Find current selected index based on route
     val selectedTabIndex: () -> Int = {
         items.indexOfFirst { it.screen.route == currentRoute }.coerceAtLeast(0)
     }
 
+    val onTabSelected: (Int) -> Unit = { index ->
+        val targetRoute = items[index].screen.route
+        if (currentRoute != targetRoute) {
+            navController.navigate(targetRoute) {
+                popUpTo(navController.graph.startDestinationId) {
+                    saveState = true
+                }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+    }
+
     LiquidBottomTabs(
         selectedTabIndex = selectedTabIndex,
-        onTabSelected = { index ->
-            val targetRoute = items[index].screen.route
-            if (currentRoute != targetRoute) {
-                navController.navigate(targetRoute) {
-                    popUpTo(navController.graph.startDestinationId) {
-                        saveState = true
-                    }
-                    launchSingleTop = true
-                    restoreState = true
-                }
-            }
-        },
+        onTabSelected = onTabSelected,
         backdrop = backdrop,
         tabsCount = tabsCount,
         modifier = modifier
@@ -135,70 +142,90 @@ fun LiquidGlassBottomNavigationBar(
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         items.forEachIndexed { index, item ->
-            LiquidTabItem(
-                item = item,
-                isSelected = selectedTabIndex() == index
-            )
+            LiquidBottomTab(
+                onClick = { onTabSelected(index) }
+            ) {
+                LiquidTabContent(
+                    item = item,
+                    isSelected = selectedTabIndex() == index
+                )
+            }
         }
     }
 }
 
+/**
+ * A clickable tab item for the liquid bottom tabs.
+ * Matches the original LiquidBottomTab from the catalog.
+ */
+@Composable
+private fun RowScope.LiquidBottomTab(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val scale = LocalLiquidBottomTabScale.current
+    Column(
+        modifier = modifier
+            .clip(Capsule)
+            .clickable(
+                interactionSource = null,
+                indication = null,
+                role = Role.Tab,
+                onClick = onClick
+            )
+            .fillMaxHeight()
+            .weight(1f)
+            .graphicsLayer {
+                val currentScale = scale()
+                scaleX = currentScale
+                scaleY = currentScale
+            },
+        verticalArrangement = Arrangement.spacedBy(2f.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        content = content
+    )
+}
+
 @OptIn(ExperimentalAnimationGraphicsApi::class)
 @Composable
-private fun RowScope.LiquidTabItem(
+private fun LiquidTabContent(
     item: LiquidBottomNavItem,
     isSelected: Boolean
 ) {
     val isLightTheme = !isSystemInDarkTheme()
     val accentColor = if (isLightTheme) Color(0xFF0088FF) else Color(0xFF0091FF)
-    val scale = LocalLiquidBottomTabScale.current()
-    
-    Box(
-        modifier = Modifier
-            .weight(1f)
-            .graphicsLayer {
-                scaleX = if (isSelected) scale else 1f
-                scaleY = if (isSelected) scale else 1f
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            val iconTint = if (isSelected) {
-                accentColor
-            } else {
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-            }
+    val iconTint = if (isSelected) {
+        accentColor
+    } else {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+    }
 
-            when (val icon = item.icon) {
-                is Int -> {
-                    val image = AnimatedImageVector.animatedVectorResource(icon)
-                    Icon(
-                        painter = rememberAnimatedVectorPainter(image, atEnd = isSelected),
-                        contentDescription = item.label,
-                        modifier = Modifier.size(24.dp),
-                        tint = iconTint
-                    )
-                }
-                is ImageVector -> {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = item.label,
-                        modifier = Modifier.size(24.dp),
-                        tint = iconTint
-                    )
-                }
-            }
-
-            Text(
-                text = item.label,
-                style = MaterialTheme.typography.labelSmall,
-                color = if (isSelected) accentColor else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+    when (val icon = item.icon) {
+        is Int -> {
+            val image = AnimatedImageVector.animatedVectorResource(icon)
+            Icon(
+                painter = rememberAnimatedVectorPainter(image, atEnd = isSelected),
+                contentDescription = item.label,
+                modifier = Modifier.size(24.dp),
+                tint = iconTint
+            )
+        }
+        is ImageVector -> {
+            Icon(
+                imageVector = icon,
+                contentDescription = item.label,
+                modifier = Modifier.size(24.dp),
+                tint = iconTint
             )
         }
     }
+
+    Text(
+        text = item.label,
+        style = MaterialTheme.typography.labelSmall,
+        color = if (isSelected) accentColor else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+    )
 }
 
 @Composable
@@ -244,7 +271,7 @@ private fun LiquidBottomTabs(
         var currentIndex by remember(selectedTabIndex) {
             mutableIntStateOf(selectedTabIndex())
         }
-        
+
         val dampedDragAnimation = remember(animationScope) {
             DampedDragAnimation(
                 animationScope = animationScope,
@@ -274,18 +301,22 @@ private fun LiquidBottomTabs(
             )
         }
 
+        // Sync with external selectedTabIndex changes (e.g., from tab clicks)
         LaunchedEffect(selectedTabIndex) {
             snapshotFlow { selectedTabIndex() }
                 .collectLatest { index ->
-                    currentIndex = index
+                    if (currentIndex != index) {
+                        currentIndex = index
+                        dampedDragAnimation.animateToValue(index.toFloat())
+                    }
                 }
         }
 
+        // Notify when currentIndex changes from drag
         LaunchedEffect(dampedDragAnimation) {
             snapshotFlow { currentIndex }
                 .drop(1)
                 .collectLatest { index ->
-                    dampedDragAnimation.animateToValue(index.toFloat())
                     onTabSelected(index)
                 }
         }
