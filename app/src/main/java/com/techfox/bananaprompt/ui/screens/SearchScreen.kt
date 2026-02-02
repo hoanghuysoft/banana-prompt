@@ -159,7 +159,8 @@ fun SearchScreen(
                     Text(
                         "Search for your prompts",
                         style = MaterialTheme.typography.headlineSmall,
-                        textAlign = TextAlign.Center
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onBackground
                     )
                 }
             }
@@ -182,7 +183,8 @@ fun SearchScreen(
                     Text(
                         "No prompts found",
                         style = MaterialTheme.typography.headlineSmall,
-                        textAlign = TextAlign.Center
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onBackground
                     )
                 }
             }

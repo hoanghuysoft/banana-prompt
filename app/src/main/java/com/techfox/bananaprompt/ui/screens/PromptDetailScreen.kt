@@ -517,13 +517,18 @@ private fun PromptDetailContent(
             Spacer(modifier = Modifier.height(16.dp))
         }
 
-        Text(text = "Full Prompt:", style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = "Full Prompt:", 
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground
+        )
         Spacer(modifier = Modifier.height(8.dp))
         SelectionContainer {
             with(externalSharedScope) {
                 Text(
                     text = formattedJson ?: currentPrompt.promptText,
                     style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier
                         .sharedBounds(
                             sharedContentState = rememberSharedContentState(key = "text-${currentPrompt.id}"),
