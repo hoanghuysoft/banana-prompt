@@ -33,8 +33,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -109,12 +112,19 @@ fun LiquidGlassBottomNavigationBar(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
-    // Find current selected index based on route
-    val selectedTabIndex: () -> Int = {
-        items.indexOfFirst { it.screen.route == currentRoute }.coerceAtLeast(0)
+    // Local state for immediate UI updates (matching original pattern)
+    var selectedTabIndex by remember { mutableIntStateOf(0) }
+    
+    // Sync local state with navigation route changes (e.g., back button)
+    LaunchedEffect(currentRoute) {
+        val routeIndex = items.indexOfFirst { it.screen.route == currentRoute }
+        if (routeIndex >= 0 && routeIndex != selectedTabIndex) {
+            selectedTabIndex = routeIndex
+        }
     }
 
-    val onTabSelected: (Int) -> Unit = { index ->
+    // Navigate when tab is selected
+    val navigateToTab: (Int) -> Unit = { index ->
         val targetRoute = items[index].screen.route
         if (currentRoute != targetRoute) {
             navController.navigate(targetRoute) {
@@ -128,8 +138,11 @@ fun LiquidGlassBottomNavigationBar(
     }
 
     LiquidBottomTabs(
-        selectedTabIndex = selectedTabIndex,
-        onTabSelected = onTabSelected,
+        selectedTabIndex = { selectedTabIndex },
+        onTabSelected = { index ->
+            selectedTabIndex = index  // Update local state immediately for animation
+            navigateToTab(index)      // Then navigate
+        },
         backdrop = backdrop,
         tabsCount = tabsCount,
         modifier = modifier
@@ -138,11 +151,14 @@ fun LiquidGlassBottomNavigationBar(
     ) {
         items.forEachIndexed { index, item ->
             LiquidBottomTab(
-                onClick = { onTabSelected(index) }
+                onClick = {
+                    selectedTabIndex = index  // Update local state immediately
+                    navigateToTab(index)      // Then navigate
+                }
             ) {
                 LiquidTabContent(
                     item = item,
-                    isSelected = selectedTabIndex() == index
+                    isSelected = selectedTabIndex == index
                 )
             }
         }
@@ -264,13 +280,13 @@ private fun LiquidBottomTabs(
         val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
         val animationScope = rememberCoroutineScope()
         
-        // Get the current selected index
-        val currentSelectedIndex = selectedTabIndex()
+        // Local currentIndex state that syncs with selectedTabIndex (matching original pattern)
+        var currentIndex by remember { mutableIntStateOf(selectedTabIndex()) }
 
         val dampedDragAnimation = remember(animationScope) {
             DampedDragAnimation(
                 animationScope = animationScope,
-                initialValue = currentSelectedIndex.toFloat(),
+                initialValue = selectedTabIndex().toFloat(),
                 valueRange = 0f..(tabsCount - 1).toFloat(),
                 visibilityThreshold = 0.001f,
                 initialScale = 1f,
@@ -278,12 +294,11 @@ private fun LiquidBottomTabs(
                 onDragStarted = { _: Offset -> },
                 onDragStopped = {
                     val targetIndex = targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
+                    currentIndex = targetIndex
                     animateToValue(targetIndex.toFloat())
                     animationScope.launch {
                         offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
                     }
-                    // Navigate to the target tab after drag
-                    onTabSelected(targetIndex)
                 },
                 onDrag = { _, dragAmount ->
                     updateValue(
@@ -297,9 +312,18 @@ private fun LiquidBottomTabs(
             )
         }
 
-        // Animate to the selected tab when it changes (from button click)
-        LaunchedEffect(currentSelectedIndex) {
-            dampedDragAnimation.animateToValue(currentSelectedIndex.toFloat())
+        // Sync currentIndex with selectedTabIndex changes (from tab clicks)
+        LaunchedEffect(selectedTabIndex) {
+            snapshotFlow { selectedTabIndex() }
+                .collect { index ->
+                    currentIndex = index
+                }
+        }
+        
+        // Animate and notify when currentIndex changes
+        LaunchedEffect(currentIndex) {
+            dampedDragAnimation.animateToValue(currentIndex.toFloat())
+            onTabSelected(currentIndex)
         }
 
         val interactiveHighlight = remember(animationScope) {
