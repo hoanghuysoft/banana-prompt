@@ -73,8 +73,8 @@ import com.kyant.shapes.Capsule
 import com.techfox.bananaprompt.R
 import com.techfox.bananaprompt.navigation.Screen
 import com.techfox.bananaprompt.ui.components.liquidglass.DampedDragAnimation
+import com.techfox.bananaprompt.ui.components.liquidglass.InteractiveHighlight
 import com.techfox.bananaprompt.ui.components.liquidglass.LocalLiquidBottomTabScale
-import com.techfox.bananaprompt.ui.components.liquidglass.rememberInteractiveHighlight
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -280,7 +280,7 @@ private fun LiquidBottomTabs(
                 visibilityThreshold = 0.001f,
                 initialScale = 1f,
                 pressedScale = 78f / 56f,
-                onDragStarted = {},
+                onDragStarted = { _ -> },
                 onDragStopped = {
                     val targetIndex = targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
                     currentIndex = targetIndex
@@ -321,16 +321,18 @@ private fun LiquidBottomTabs(
                 }
         }
 
-        val interactiveHighlight = rememberInteractiveHighlight(
-            animationScope = animationScope,
-            position = { size, _ ->
-                Offset(
-                    if (isLtr) (dampedDragAnimation.value + 0.5f) * tabWidth + panelOffset
-                    else size.width - (dampedDragAnimation.value + 0.5f) * tabWidth + panelOffset,
-                    size.height / 2f
-                )
-            }
-        )
+        val interactiveHighlight = remember(animationScope) {
+            InteractiveHighlight(
+                animationScope = animationScope,
+                position = { size, _ ->
+                    Offset(
+                        if (isLtr) (dampedDragAnimation.value + 0.5f) * tabWidth + panelOffset
+                        else size.width - (dampedDragAnimation.value + 0.5f) * tabWidth + panelOffset,
+                        size.height / 2f
+                    )
+                }
+            )
+        }
 
         // Main container Row with glass effect
         Row(
