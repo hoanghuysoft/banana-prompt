@@ -5,25 +5,59 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
 import com.techfox.bananaprompt.navigation.AppNavHost
+import com.techfox.bananaprompt.navigation.Screen
 import com.techfox.bananaprompt.ui.components.LiquidGlassBottomNavigationBar
 import com.techfox.bananaprompt.ui.theme.BananaPromptTheme
+import kotlinx.coroutines.launch
 
 @ExperimentalMaterial3ExpressiveApi
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -36,15 +70,19 @@ class MainActivity : ComponentActivity() {
                 val navController = rememberNavController()
                 var isNavigationVisible by remember { mutableStateOf(true) }
                 
-                // Get background color based on theme
-                val isLightTheme = !isSystemInDarkTheme()
-                val backgroundColor = if (isLightTheme) Color.White else Color(0xFF121212)
+                // Get background color from MaterialTheme
+                val backgroundColor = MaterialTheme.colorScheme.background
                 
                 // Create the backdrop with background color for proper glass effect
                 val backdrop = rememberLayerBackdrop {
                     drawRect(backgroundColor)
                     drawContent()
                 }
+                
+                // Check if we're on Home screen for FAB visibility
+                val navBackStackEntry by navController.currentBackStackEntryAsState()
+                val currentRoute = navBackStackEntry?.destination?.route
+                val isOnHomeScreen = currentRoute == Screen.Home.route
 
                 Box(modifier = Modifier.fillMaxSize()) {
                     // Main content with layerBackdrop modifier for glass effect
@@ -58,20 +96,109 @@ class MainActivity : ComponentActivity() {
                         }
                     )
                     
-                    // Liquid Glass Bottom Navigation Bar
+                    // Bottom navigation row with FAB
                     AnimatedVisibility(
                         visible = isNavigationVisible,
                         modifier = Modifier.align(Alignment.BottomCenter),
                         enter = slideInVertically(initialOffsetY = { it }),
                         exit = slideOutVertically(targetOffsetY = { it })
                     ) {
-                        LiquidGlassBottomNavigationBar(
-                            navController = navController,
-                            backdrop = backdrop
-                        )
+                        Row(
+                            modifier = Modifier
+                                .navigationBarsPadding()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            // Liquid Glass Bottom Navigation Bar
+                            LiquidGlassBottomNavigationBar(
+                                navController = navController,
+                                backdrop = backdrop,
+                                modifier = Modifier.weight(1f)
+                            )
+                            
+                            // Liquid Glass FAB - only visible on Home screen
+                            AnimatedVisibility(
+                                visible = isOnHomeScreen,
+                                enter = scaleIn() + fadeIn(),
+                                exit = scaleOut() + fadeOut()
+                            ) {
+                                Row {
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    LiquidGlassFAB(
+                                        backdrop = backdrop,
+                                        onClick = {
+                                            navController.navigate(Screen.AddPrompt.route)
+                                        }
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+fun LiquidGlassFAB(
+    backdrop: Backdrop,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isLightTheme = !isSystemInDarkTheme()
+    val animationScope = rememberCoroutineScope()
+    val progressAnimation = remember { Animatable(0f) }
+
+    Box(
+        modifier = modifier
+            .size(56.dp)
+            .drawBackdrop(
+                backdrop = backdrop,
+                shape = { CircleShape },
+                effects = {
+                    vibrancy()
+                    blur(4f.dp.toPx())
+                    lens(16f.dp.toPx(), 32f.dp.toPx())
+                },
+                layerBlock = {
+                    val progress = progressAnimation.value
+                    val maxScale = (size.width + 16f.dp.toPx()) / size.width
+                    val scale = lerp(1f, maxScale, progress)
+                    scaleX = scale
+                    scaleY = scale
+                },
+                onDrawSurface = { 
+                    drawRect(
+                        if (isLightTheme) Color.White.copy(alpha = 0.5f)
+                        else Color.White.copy(alpha = 0.3f)
+                    ) 
+                }
+            )
+            .clickable(interactionSource = null, indication = null, onClick = onClick)
+            .pointerInput(animationScope) {
+                val animationSpec = spring(0.5f, 300f, 0.001f)
+                awaitEachGesture {
+                    // press
+                    awaitFirstDown()
+                    animationScope.launch {
+                        progressAnimation.animateTo(1f, animationSpec)
+                    }
+
+                    // release
+                    waitForUpOrCancellation()
+                    animationScope.launch {
+                        progressAnimation.animateTo(0f, animationSpec)
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Add,
+            contentDescription = "Add Prompt",
+            tint = if (isLightTheme) Color(0xFF0088FF) else Color(0xFF0091FF),
+            modifier = Modifier.size(28.dp)
+        )
     }
 }
