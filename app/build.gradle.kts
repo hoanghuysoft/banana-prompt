@@ -60,6 +60,7 @@ dependencies {
     implementation(libs.zoomable.image.coil3)
     implementation(libs.google.genai)
     implementation(libs.backdrop)
+    implementation(libs.kyant.shapes)
     implementation(libs.androidx.material3)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.kotlinx.serialization.json)
