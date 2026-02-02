@@ -275,7 +275,7 @@ private fun LiquidBottomTabs(
                 visibilityThreshold = 0.001f,
                 initialScale = 1f,
                 pressedScale = 78f / 56f,
-                onDragStarted = { _ -> },
+                onDragStarted = { _: Offset -> },
                 onDragStopped = {
                     val targetIndex = targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
                     animateToValue(targetIndex.toFloat())
