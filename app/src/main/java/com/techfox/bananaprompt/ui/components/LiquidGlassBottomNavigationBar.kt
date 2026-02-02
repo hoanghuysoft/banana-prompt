@@ -33,11 +33,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -75,8 +72,6 @@ import com.techfox.bananaprompt.navigation.Screen
 import com.techfox.bananaprompt.ui.components.liquidglass.DampedDragAnimation
 import com.techfox.bananaprompt.ui.components.liquidglass.InteractiveHighlight
 import com.techfox.bananaprompt.ui.components.liquidglass.LocalLiquidBottomTabScale
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.sign
@@ -268,14 +263,14 @@ private fun LiquidBottomTabs(
 
         val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
         val animationScope = rememberCoroutineScope()
-        var currentIndex by remember(selectedTabIndex) {
-            mutableIntStateOf(selectedTabIndex())
-        }
+        
+        // Get the current selected index
+        val currentSelectedIndex = selectedTabIndex()
 
         val dampedDragAnimation = remember(animationScope) {
             DampedDragAnimation(
                 animationScope = animationScope,
-                initialValue = selectedTabIndex().toFloat(),
+                initialValue = currentSelectedIndex.toFloat(),
                 valueRange = 0f..(tabsCount - 1).toFloat(),
                 visibilityThreshold = 0.001f,
                 initialScale = 1f,
@@ -283,11 +278,12 @@ private fun LiquidBottomTabs(
                 onDragStarted = { _ -> },
                 onDragStopped = {
                     val targetIndex = targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
-                    currentIndex = targetIndex
                     animateToValue(targetIndex.toFloat())
                     animationScope.launch {
                         offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
                     }
+                    // Navigate to the target tab after drag
+                    onTabSelected(targetIndex)
                 },
                 onDrag = { _, dragAmount ->
                     updateValue(
@@ -301,24 +297,9 @@ private fun LiquidBottomTabs(
             )
         }
 
-        // Sync with external selectedTabIndex changes (e.g., from tab clicks)
-        LaunchedEffect(selectedTabIndex) {
-            snapshotFlow { selectedTabIndex() }
-                .collectLatest { index ->
-                    if (currentIndex != index) {
-                        currentIndex = index
-                        dampedDragAnimation.animateToValue(index.toFloat())
-                    }
-                }
-        }
-
-        // Notify when currentIndex changes from drag
-        LaunchedEffect(dampedDragAnimation) {
-            snapshotFlow { currentIndex }
-                .drop(1)
-                .collectLatest { index ->
-                    onTabSelected(index)
-                }
+        // Animate to the selected tab when it changes (from button click)
+        LaunchedEffect(currentSelectedIndex) {
+            dampedDragAnimation.animateToValue(currentSelectedIndex.toFloat())
         }
 
         val interactiveHighlight = remember(animationScope) {
@@ -460,7 +441,7 @@ private fun LiquidBottomTabs(
                         drawRect(Color.Black.copy(alpha = 0.03f * progress))
                     }
                 )
-                .height(56f.dp)
+                .fillMaxHeight()
                 .fillMaxWidth(1f / tabsCount)
         )
     }
