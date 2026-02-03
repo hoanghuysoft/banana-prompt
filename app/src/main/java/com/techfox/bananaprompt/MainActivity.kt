@@ -9,13 +9,13 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,14 +23,14 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -75,8 +75,9 @@ class MainActivity : ComponentActivity() {
                 val navController = rememberNavController()
                 var isNavigationVisible by remember { mutableStateOf(true) }
                 
-                // Get background color from MaterialTheme
-                val backgroundColor = MaterialTheme.colorScheme.background
+                // Use pure black background for dark mode, white for light mode
+                val isDarkTheme = isSystemInDarkTheme()
+                val backgroundColor = if (isDarkTheme) Color.Black else Color.White
                 
                 // Create the backdrop with background color for proper glass effect
                 val backdrop = rememberLayerBackdrop {
@@ -118,9 +119,11 @@ class MainActivity : ComponentActivity() {
                     ) {
                         Row(
                             modifier = Modifier
+                                .fillMaxWidth()
                                 .navigationBarsPadding()
                                 .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             // Liquid Glass Bottom Navigation Bar
                             LiquidGlassBottomNavigationBar(
@@ -132,43 +135,40 @@ class MainActivity : ComponentActivity() {
                             // Liquid Glass FAB - only visible on Home screen
                             AnimatedVisibility(
                                 visible = isOnHomeScreen,
-                                enter = slideInHorizontally(
-                                    initialOffsetX = { it },
+                                enter = expandHorizontally(
+                                    expandFrom = Alignment.Start,
                                     animationSpec = spring(
                                         dampingRatio = Spring.DampingRatioMediumBouncy,
-                                        stiffness = Spring.StiffnessLow
+                                        stiffness = Spring.StiffnessMediumLow
                                     )
                                 ) + fadeIn(
-                                    animationSpec = tween(300)
+                                    animationSpec = tween(200)
                                 ) + scaleIn(
-                                    initialScale = 0.8f,
+                                    initialScale = 0.6f,
                                     animationSpec = spring(
                                         dampingRatio = Spring.DampingRatioMediumBouncy,
                                         stiffness = Spring.StiffnessMedium
                                     )
                                 ),
-                                exit = slideOutHorizontally(
-                                    targetOffsetX = { it },
+                                exit = shrinkHorizontally(
+                                    shrinkTowards = Alignment.Start,
                                     animationSpec = spring(
                                         dampingRatio = Spring.DampingRatioNoBouncy,
                                         stiffness = Spring.StiffnessMediumLow
                                     )
                                 ) + fadeOut(
-                                    animationSpec = tween(200)
+                                    animationSpec = tween(150)
                                 ) + scaleOut(
-                                    targetScale = 0.8f,
-                                    animationSpec = tween(200)
+                                    targetScale = 0.6f,
+                                    animationSpec = tween(150)
                                 )
                             ) {
-                                Row {
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    LiquidGlassFAB(
-                                        backdrop = backdrop,
-                                        onClick = {
-                                            navController.navigate(Screen.AddPrompt.route)
-                                        }
-                                    )
-                                }
+                                LiquidGlassFAB(
+                                    backdrop = backdrop,
+                                    onClick = {
+                                        navController.navigate(Screen.AddPrompt.route)
+                                    }
+                                )
                             }
                         }
                     }
