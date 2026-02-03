@@ -17,6 +17,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -89,11 +90,19 @@ class MainActivity : ComponentActivity() {
                 val isOnHomeScreen = currentRoute == Screen.Home.route
 
                 Box(modifier = Modifier.fillMaxSize()) {
+                    // Background layer to prevent white flash during transitions
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(backgroundColor)
+                    )
+                    
                     // Main content with layerBackdrop modifier for glass effect
                     AppNavHost(
                         navController = navController,
                         modifier = Modifier
                             .fillMaxSize()
+                            .background(backgroundColor)
                             .layerBackdrop(backdrop),
                         onNavigationVisibilityChanged = { isVisible ->
                             isNavigationVisible = isVisible

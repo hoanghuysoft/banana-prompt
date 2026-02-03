@@ -1,9 +1,10 @@
 package com.techfox.bananaprompt.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -51,17 +52,29 @@ fun AppNavHost(
         ) {
             composable(
                 Screen.Home.route,
-                enterTransition = { // Define enter transition for Home
-                    slideInHorizontally(initialOffsetX = { -300 }) + fadeIn()
+                enterTransition = {
+                    slideInHorizontally(
+                        initialOffsetX = { -it },
+                        animationSpec = tween(300)
+                    )
                 },
-                exitTransition = { // Define exit transition when leaving Home
-                    slideOutHorizontally(targetOffsetX = { -300 }) + fadeOut()
+                exitTransition = {
+                    slideOutHorizontally(
+                        targetOffsetX = { -it },
+                        animationSpec = tween(300)
+                    )
                 },
-                popEnterTransition = { // Define enter transition when navigating back to Home
-                    slideInHorizontally(initialOffsetX = { -300 }) + fadeIn()
+                popEnterTransition = {
+                    slideInHorizontally(
+                        initialOffsetX = { -it },
+                        animationSpec = tween(300)
+                    )
                 },
-                popExitTransition = { // Define exit transition when Home is popped from back stack
-                    slideOutHorizontally(targetOffsetX = { 300 }) + fadeOut()
+                popExitTransition = {
+                    slideOutHorizontally(
+                        targetOffsetX = { it },
+                        animationSpec = tween(300)
+                    )
                 }
             ) {
                 onNavigationVisibilityChanged(true)
@@ -72,7 +85,33 @@ fun AppNavHost(
                 )
             }
 
-            composable(Screen.AddPrompt.route) {
+            composable(
+                Screen.AddPrompt.route,
+                enterTransition = {
+                    slideInHorizontally(
+                        initialOffsetX = { it },
+                        animationSpec = tween(300)
+                    )
+                },
+                exitTransition = {
+                    slideOutHorizontally(
+                        targetOffsetX = { it },
+                        animationSpec = tween(300)
+                    )
+                },
+                popEnterTransition = {
+                    slideInHorizontally(
+                        initialOffsetX = { -it },
+                        animationSpec = tween(300)
+                    )
+                },
+                popExitTransition = {
+                    slideOutHorizontally(
+                        targetOffsetX = { it },
+                        animationSpec = tween(300)
+                    )
+                }
+            ) {
                 onNavigationVisibilityChanged(false)
                 AddPromptScreen(navController = navController)
             }
@@ -80,16 +119,28 @@ fun AppNavHost(
             composable(
                 Screen.Search.route,
                 enterTransition = {
-                    slideInHorizontally(initialOffsetX = { 300 }) + fadeIn()
+                    slideInHorizontally(
+                        initialOffsetX = { it },
+                        animationSpec = tween(300)
+                    )
                 },
                 exitTransition = {
-                    slideOutHorizontally(targetOffsetX = { -300 }) + fadeOut()
+                    slideOutHorizontally(
+                        targetOffsetX = { -it },
+                        animationSpec = tween(300)
+                    )
                 },
                 popEnterTransition = {
-                    slideInHorizontally(initialOffsetX = { -300 }) + fadeIn()
+                    slideInHorizontally(
+                        initialOffsetX = { -it },
+                        animationSpec = tween(300)
+                    )
                 },
                 popExitTransition = {
-                    slideOutHorizontally(targetOffsetX = { 300 }) + fadeOut()
+                    slideOutHorizontally(
+                        targetOffsetX = { it },
+                        animationSpec = tween(300)
+                    )
                 }
             ) {
                 onNavigationVisibilityChanged(true)
@@ -103,16 +154,28 @@ fun AppNavHost(
             composable(
                 Screen.Gallery.route,
                 enterTransition = {
-                    slideInHorizontally(initialOffsetX = { 300 }) + fadeIn()
+                    slideInHorizontally(
+                        initialOffsetX = { it },
+                        animationSpec = tween(300)
+                    )
                 },
                 exitTransition = {
-                    slideOutHorizontally(targetOffsetX = { -300 }) + fadeOut()
+                    slideOutHorizontally(
+                        targetOffsetX = { -it },
+                        animationSpec = tween(300)
+                    )
                 },
                 popEnterTransition = {
-                    slideInHorizontally(initialOffsetX = { -300 }) + fadeIn()
+                    slideInHorizontally(
+                        initialOffsetX = { -it },
+                        animationSpec = tween(300)
+                    )
                 },
                 popExitTransition = {
-                    slideOutHorizontally(targetOffsetX = { 300 }) + fadeOut()
+                    slideOutHorizontally(
+                        targetOffsetX = { it },
+                        animationSpec = tween(300)
+                    )
                 }
             ) {
                 onNavigationVisibilityChanged(true)
@@ -128,16 +191,28 @@ fun AppNavHost(
                 route = Screen.PromptDetail.route,
                 arguments = listOf(navArgument("promptId") { type = NavType.StringType }),
                 enterTransition = {
-                    slideInHorizontally(initialOffsetX = { 300 }) + fadeIn()
+                    slideInHorizontally(
+                        initialOffsetX = { it },
+                        animationSpec = tween(300)
+                    )
                 },
                 exitTransition = {
-                    slideOutHorizontally(targetOffsetX = { 300 }) + fadeOut()
+                    slideOutHorizontally(
+                        targetOffsetX = { it },
+                        animationSpec = tween(300)
+                    )
                 },
                 popEnterTransition = {
-                    slideInHorizontally(initialOffsetX = { -300 }) + fadeIn()
+                    slideInHorizontally(
+                        initialOffsetX = { -it },
+                        animationSpec = tween(300)
+                    )
                 },
                 popExitTransition = {
-                    slideOutHorizontally(targetOffsetX = { 300 }) + fadeOut()
+                    slideOutHorizontally(
+                        targetOffsetX = { it },
+                        animationSpec = tween(300)
+                    )
                 }
             ) { backStackEntry ->
                 onNavigationVisibilityChanged(false) // Hide navigation for detail screen
@@ -152,17 +227,29 @@ fun AppNavHost(
 
             composable(
                 Screen.Settings.route,
-                enterTransition = { // Define enter transition for Home
-                    slideInHorizontally(initialOffsetX = { -300 }) + fadeIn()
+                enterTransition = {
+                    slideInHorizontally(
+                        initialOffsetX = { -it },
+                        animationSpec = tween(300)
+                    )
                 },
-                exitTransition = { // Define exit transition when leaving Home
-                    slideOutHorizontally(targetOffsetX = { -300 }) + fadeOut()
+                exitTransition = {
+                    slideOutHorizontally(
+                        targetOffsetX = { -it },
+                        animationSpec = tween(300)
+                    )
                 },
-                popEnterTransition = { // Define enter transition when navigating back to Home
-                    slideInHorizontally(initialOffsetX = { -300 }) + fadeIn()
+                popEnterTransition = {
+                    slideInHorizontally(
+                        initialOffsetX = { -it },
+                        animationSpec = tween(300)
+                    )
                 },
-                popExitTransition = { // Define exit transition when Home is popped from back stack
-                    slideOutHorizontally(targetOffsetX = { 300 }) + fadeOut()
+                popExitTransition = {
+                    slideOutHorizontally(
+                        targetOffsetX = { it },
+                        animationSpec = tween(300)
+                    )
                 }
             ) {
                 onNavigationVisibilityChanged(true)
@@ -171,17 +258,29 @@ fun AppNavHost(
 
             composable(
                 route = Screen.EditPrompt.route,
-                enterTransition = { // Define enter transition for Home
-                    slideInHorizontally(initialOffsetX = { -300 }) + fadeIn()
+                enterTransition = {
+                    slideInHorizontally(
+                        initialOffsetX = { it },
+                        animationSpec = tween(300)
+                    )
                 },
-                exitTransition = { // Define exit transition when leaving Home
-                    slideOutHorizontally(targetOffsetX = { -300 }) + fadeOut()
+                exitTransition = {
+                    slideOutHorizontally(
+                        targetOffsetX = { it },
+                        animationSpec = tween(300)
+                    )
                 },
-                popEnterTransition = { // Define enter transition when navigating back to Home
-                    slideInHorizontally(initialOffsetX = { -300 }) + fadeIn()
+                popEnterTransition = {
+                    slideInHorizontally(
+                        initialOffsetX = { -it },
+                        animationSpec = tween(300)
+                    )
                 },
-                popExitTransition = { // Define exit transition when Home is popped from back stack
-                    slideOutHorizontally(targetOffsetX = { 300 }) + fadeOut()
+                popExitTransition = {
+                    slideOutHorizontally(
+                        targetOffsetX = { it },
+                        animationSpec = tween(300)
+                    )
                 },
                 arguments = listOf(navArgument("promptId") {
                     type = NavType.StringType
