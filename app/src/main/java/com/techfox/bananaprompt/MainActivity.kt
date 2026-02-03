@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
@@ -163,12 +164,19 @@ class MainActivity : ComponentActivity() {
                                     animationSpec = tween(150)
                                 )
                             ) {
-                                LiquidGlassFAB(
-                                    backdrop = backdrop,
-                                    onClick = {
-                                        navController.navigate(Screen.AddPrompt.route)
-                                    }
-                                )
+                                // Wrap FAB in a Box that doesn't clip during scale animation
+                                Box(
+                                    modifier = Modifier
+                                        .graphicsLayer { clip = false }
+                                        .padding(8.dp)  // Extra padding for scale overflow
+                                ) {
+                                    LiquidGlassFAB(
+                                        backdrop = backdrop,
+                                        onClick = {
+                                            navController.navigate(Screen.AddPrompt.route)
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
