@@ -62,8 +62,10 @@ import com.kyant.backdrop.effects.vibrancy
 import com.techfox.bananaprompt.navigation.AppNavHost
 import com.techfox.bananaprompt.navigation.Screen
 import com.techfox.bananaprompt.ui.components.LiquidGlassBottomNavigationBar
+import com.techfox.bananaprompt.ui.components.liquidglass.LocalBackdrop
 import com.techfox.bananaprompt.ui.theme.BananaPromptTheme
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.CompositionLocalProvider
 
 @ExperimentalMaterial3ExpressiveApi
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -92,6 +94,8 @@ class MainActivity : ComponentActivity() {
                 val isOnHomeScreen = currentRoute == Screen.Home.route
 
                 Box(modifier = Modifier.fillMaxSize()) {
+                    // Provide backdrop via CompositionLocal for glass effects across the app
+                    CompositionLocalProvider(LocalBackdrop provides backdrop) {
                     // Background layer to prevent white flash during transitions
                     Box(
                         modifier = Modifier
@@ -180,6 +184,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+                    }  // End CompositionLocalProvider
                 }
             }
         }

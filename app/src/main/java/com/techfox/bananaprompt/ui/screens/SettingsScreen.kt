@@ -25,7 +25,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -50,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import com.techfox.bananaprompt.data.Prompt
 import com.techfox.bananaprompt.data.PromptRepository
+import com.techfox.bananaprompt.ui.components.liquidglass.LocalBackdrop
+import com.techfox.bananaprompt.ui.components.liquidglass.LiquidButton
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.FileInputStream
@@ -67,6 +68,7 @@ private const val KEY_GEMINI_MODEL_NAME = "gemini_model_name"
 @Composable
 fun SettingsScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val backdrop = LocalBackdrop.current
     val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
     val sharedPreferences =
         remember { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
@@ -159,7 +161,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             title = { Text("Confirm Import") },
             text = { Text("Importing from ZIP will replace all current prompts and images. This action cannot be undone. Continue?") },
             confirmButton = {
-                FilledTonalButton(
+                TextButton(
                     onClick = {
                         val importUri = selectedZipUriForImport!!
                         try {
@@ -297,34 +299,34 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        FilledTonalButton(
-                            onClick = { zipExportLauncher.launch("BananaPrompts_Export.zip") },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.FileUpload,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.size(8.dp))
-                            Text("Backup")
-                        }
+                        if (backdrop != null) {
+                            LiquidButton(
+                                onClick = { zipExportLauncher.launch("BananaPrompts_Export.zip") },
+                                backdrop = backdrop,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.FileUpload,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.size(8.dp))
+                                Text("Backup")
+                            }
 
-                        FilledTonalButton(
-                            onClick = { zipImportLauncher.launch(arrayOf("application/zip")) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.FileDownload,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.size(8.dp))
-                            Text("Restore")
+                            LiquidButton(
+                                onClick = { zipImportLauncher.launch(arrayOf("application/zip")) },
+                                backdrop = backdrop,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.FileDownload,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.size(8.dp))
+                                Text("Restore")
+                            }
                         }
                     }
                 }

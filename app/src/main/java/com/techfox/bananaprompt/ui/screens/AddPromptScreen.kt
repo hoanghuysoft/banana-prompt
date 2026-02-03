@@ -27,7 +27,6 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -55,6 +54,8 @@ import com.google.genai.Client
 import com.google.genai.types.GenerateContentResponse
 import com.techfox.bananaprompt.data.Prompt
 import com.techfox.bananaprompt.data.PromptRepository
+import com.techfox.bananaprompt.ui.components.liquidglass.LocalBackdrop
+import com.techfox.bananaprompt.ui.components.liquidglass.LiquidButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -82,6 +83,7 @@ fun AddPromptScreen(navController: NavController, modifier: Modifier = Modifier)
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val backdrop = LocalBackdrop.current
     val sharedPreferences =
         remember { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
 
@@ -240,11 +242,14 @@ fun AddPromptScreen(navController: NavController, modifier: Modifier = Modifier)
                 contentScale = ContentScale.Crop // Changed to Crop to better fill the clipped shape
             )
             Spacer(modifier = Modifier.height(8.dp))
-            FilledTonalButton(
-                onClick = { selectedImageUri = null },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Clear selected avatar")
+            if (backdrop != null) {
+                LiquidButton(
+                    onClick = { selectedImageUri = null },
+                    backdrop = backdrop,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Clear selected avatar")
+                }
             }
         } else {
             Text(
@@ -255,72 +260,74 @@ fun AddPromptScreen(navController: NavController, modifier: Modifier = Modifier)
         }
         Spacer(modifier = Modifier.height(16.dp))
 
-        FilledTonalButton(
-            onClick = { imagePickerLauncher.launch("image/*") },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-        ) {
-            Text(if (selectedImageUri == null) "Select avatar" else "Change avatar")
+        if (backdrop != null) {
+            LiquidButton(
+                onClick = { imagePickerLauncher.launch("image/*") },
+                backdrop = backdrop,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (selectedImageUri == null) "Select avatar" else "Change avatar")
+            }
         }
         Spacer(modifier = Modifier.height(24.dp))
 
-        FilledTonalButton(
-            onClick = {
-                if (title.isBlank() || promptText.isBlank()) {
-                    Toast.makeText(
-                        context,
-                        "Name and Banana cannot be empty",
-                        Toast.LENGTH_LONG
-                    ).show()
-                    return@FilledTonalButton
-                }
-                var finalPreviewImageIdentifier = ""
-                if (selectedImageUri != null) {
-                    try {
-                        val imagesDir = File(context.filesDir, "images")
-                        if (!imagesDir.exists()) {
-                            imagesDir.mkdirs()
-                        }
-                        val uniqueFileName = "${UUID.randomUUID()}.jpg"
-                        val outputFile = File(imagesDir, uniqueFileName)
-                        context.contentResolver.openInputStream(selectedImageUri!!)
-                            ?.use { inputStream ->
-                                FileOutputStream(outputFile).use { outputStream ->
-                                    val bitmap = BitmapFactory.decodeStream(inputStream)
-                                    bitmap.compress(Bitmap.CompressFormat.JPEG, 85, outputStream)
-                                    finalPreviewImageIdentifier = uniqueFileName
-                                }
-                            }
-                    } catch (e: IOException) {
-                        e.printStackTrace()
+        if (backdrop != null) {
+            LiquidButton(
+                onClick = {
+                    if (title.isBlank() || promptText.isBlank()) {
                         Toast.makeText(
                             context,
-                            "Error saving avatar: ${e.message}",
+                            "Name and Banana cannot be empty",
                             Toast.LENGTH_LONG
                         ).show()
-                        return@FilledTonalButton
+                        return@LiquidButton
                     }
-                }
-                val newPrompt = Prompt(
-                    id = UUID.randomUUID().toString(),
-                    title = title,
-                    promptText = promptText,
-                    previewImage = finalPreviewImageIdentifier,
-                    createdDate = LocalDateTime.now().toString(),
-                    copyCount = 0
-                )
-                val currentPrompts = PromptRepository.loadPrompts(context).toMutableList()
-                currentPrompts.add(newPrompt)
-                PromptRepository.savePrompts(context, currentPrompts)
-                Toast.makeText(context, "Banana saved!", Toast.LENGTH_SHORT).show()
-                navController.popBackStack()
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-        ) {
-            Text("Save Banana")
+                    var finalPreviewImageIdentifier = ""
+                    if (selectedImageUri != null) {
+                        try {
+                            val imagesDir = File(context.filesDir, "images")
+                            if (!imagesDir.exists()) {
+                                imagesDir.mkdirs()
+                            }
+                            val uniqueFileName = "${UUID.randomUUID()}.jpg"
+                            val outputFile = File(imagesDir, uniqueFileName)
+                            context.contentResolver.openInputStream(selectedImageUri!!)
+                                ?.use { inputStream ->
+                                    FileOutputStream(outputFile).use { outputStream ->
+                                        val bitmap = BitmapFactory.decodeStream(inputStream)
+                                        bitmap.compress(Bitmap.CompressFormat.JPEG, 85, outputStream)
+                                        finalPreviewImageIdentifier = uniqueFileName
+                                    }
+                                }
+                        } catch (e: IOException) {
+                            e.printStackTrace()
+                            Toast.makeText(
+                                context,
+                                "Error saving avatar: ${e.message}",
+                                Toast.LENGTH_LONG
+                            ).show()
+                            return@LiquidButton
+                        }
+                    }
+                    val newPrompt = Prompt(
+                        id = UUID.randomUUID().toString(),
+                        title = title,
+                        promptText = promptText,
+                        previewImage = finalPreviewImageIdentifier,
+                        createdDate = LocalDateTime.now().toString(),
+                        copyCount = 0
+                    )
+                    val currentPrompts = PromptRepository.loadPrompts(context).toMutableList()
+                    currentPrompts.add(newPrompt)
+                    PromptRepository.savePrompts(context, currentPrompts)
+                    Toast.makeText(context, "Banana saved!", Toast.LENGTH_SHORT).show()
+                    navController.popBackStack()
+                },
+                backdrop = backdrop,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Save Banana")
+            }
         }
         }
     }

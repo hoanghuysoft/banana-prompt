@@ -22,7 +22,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -30,7 +29,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -55,6 +53,8 @@ import com.google.genai.Client
 import com.google.genai.types.GenerateContentResponse
 import com.techfox.bananaprompt.data.Prompt
 import com.techfox.bananaprompt.data.PromptRepository
+import com.techfox.bananaprompt.ui.components.liquidglass.LocalBackdrop
+import com.techfox.bananaprompt.ui.components.liquidglass.LiquidButton
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileOutputStream
@@ -91,6 +91,7 @@ fun EditPromptScreen(
     var isGeneratingTitle by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
+    val backdrop = LocalBackdrop.current
     val sharedPreferences =
         remember { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
 
@@ -345,128 +346,128 @@ fun EditPromptScreen(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedButton(
-                        onClick = { imagePickerLauncher.launch("image/*") },
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 4.dp)
-                    ) {
-                        Text(if (currentImageModel != null) "Change Avatar" else "Select Avatar")
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            selectedImageUri = null
-                            imageWasCleared = true
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(start = 4.dp),
-                        enabled = currentImageModel != null // Enable only if there's an image to clear
-                    ) {
-                        Text("Clear Avatar")
+                    if (backdrop != null) {
+                        LiquidButton(
+                            onClick = { imagePickerLauncher.launch("image/*") },
+                            backdrop = backdrop,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(if (currentImageModel != null) "Change Avatar" else "Select Avatar")
+                        }
+                        LiquidButton(
+                            onClick = {
+                                selectedImageUri = null
+                                imageWasCleared = true
+                            },
+                            backdrop = backdrop,
+                            modifier = Modifier.weight(1f),
+                            isInteractive = currentImageModel != null // Only interactive if there's an image
+                        ) {
+                            Text("Clear Avatar")
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.height(24.dp))
 
-                Button(
-                    onClick = {
-                        if (title.isBlank() || promptText.isBlank()) {
-                            Toast.makeText(
-                                context,
-                                "Name and Banana cannot be empty.",
-                                Toast.LENGTH_LONG
-                            ).show()
-                            return@Button
-                        }
-
-                        var finalImageIdentifier = initialLocalImageFilename ?: ""
-                        var fileToDeleteOnSave: String? = null
-
-                        if (selectedImageUri != null) { // New image selected
-                            val newFileName = "${UUID.randomUUID()}.jpg"
-                            try {
-                                val imagesDir = File(context.filesDir, "images")
-                                if (!imagesDir.exists()) imagesDir.mkdirs()
-                                val outputFile = File(imagesDir, newFileName)
-                                context.contentResolver.openInputStream(selectedImageUri!!)
-                                    ?.use { inputStream ->
-                                        FileOutputStream(outputFile).use { outputStream ->
-                                            val bitmap = BitmapFactory.decodeStream(inputStream)
-                                            bitmap.compress(
-                                                Bitmap.CompressFormat.JPEG,
-                                                85,
-                                                outputStream
-                                            )
-                                            finalImageIdentifier = newFileName
-                                            if (initialLocalImageFilename != null && initialLocalImageFilename != newFileName) {
-                                                fileToDeleteOnSave = initialLocalImageFilename
-                                            }
-                                        }
-                                    }
-                            } catch (e: IOException) {
+                if (backdrop != null && !isLoading && originalPrompt != null) {
+                    LiquidButton(
+                        onClick = {
+                            if (title.isBlank() || promptText.isBlank()) {
                                 Toast.makeText(
                                     context,
-                                    "Error saving new avatar: ${e.message}",
+                                    "Name and Banana cannot be empty.",
                                     Toast.LENGTH_LONG
                                 ).show()
-                                return@Button
+                                return@LiquidButton
                             }
-                        } else if (imageWasCleared) { // Image was explicitly cleared
-                            finalImageIdentifier = ""
-                            if (initialLocalImageFilename != null) {
-                                fileToDeleteOnSave = initialLocalImageFilename
-                            }
-                        } else {
-                            finalImageIdentifier = initialLocalImageFilename ?: ""
-                        }
 
-                        fileToDeleteOnSave?.let {
-                            if (it.isNotBlank()) {
+                            var finalImageIdentifier = initialLocalImageFilename ?: ""
+                            var fileToDeleteOnSave: String? = null
+
+                            if (selectedImageUri != null) { // New image selected
+                                val newFileName = "${UUID.randomUUID()}.jpg"
                                 try {
-                                    File(context.filesDir, "images/$it").delete()
-                                } catch (e: SecurityException) {
+                                    val imagesDir = File(context.filesDir, "images")
+                                    if (!imagesDir.exists()) imagesDir.mkdirs()
+                                    val outputFile = File(imagesDir, newFileName)
+                                    context.contentResolver.openInputStream(selectedImageUri!!)
+                                        ?.use { inputStream ->
+                                            FileOutputStream(outputFile).use { outputStream ->
+                                                val bitmap = BitmapFactory.decodeStream(inputStream)
+                                                bitmap.compress(
+                                                    Bitmap.CompressFormat.JPEG,
+                                                    85,
+                                                    outputStream
+                                                )
+                                                finalImageIdentifier = newFileName
+                                                if (initialLocalImageFilename != null && initialLocalImageFilename != newFileName) {
+                                                    fileToDeleteOnSave = initialLocalImageFilename
+                                                }
+                                            }
+                                        }
+                                } catch (e: IOException) {
                                     Toast.makeText(
                                         context,
-                                        "Error deleting old avatar: $it",
-                                        Toast.LENGTH_SHORT
+                                        "Error saving new avatar: ${e.message}",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                    return@LiquidButton
+                                }
+                            } else if (imageWasCleared) { // Image was explicitly cleared
+                                finalImageIdentifier = ""
+                                if (initialLocalImageFilename != null) {
+                                    fileToDeleteOnSave = initialLocalImageFilename
+                                }
+                            } else {
+                                finalImageIdentifier = initialLocalImageFilename ?: ""
+                            }
+
+                            fileToDeleteOnSave?.let {
+                                if (it.isNotBlank()) {
+                                    try {
+                                        File(context.filesDir, "images/$it").delete()
+                                    } catch (e: SecurityException) {
+                                        Toast.makeText(
+                                            context,
+                                            "Error deleting old avatar: $it",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }
+                            }
+
+                            originalPrompt?.let {
+                                val updatedPrompt = it.copy(
+                                    title = title,
+                                    promptText = promptText,
+                                    previewImage = finalImageIdentifier,
+                                    backgroundAlignmentY = if (selectedImageUri != null || imageWasCleared) null else it.backgroundAlignmentY
+                                )
+                                val currentPrompts =
+                                    PromptRepository.loadPrompts(context).toMutableList()
+                                val index =
+                                    currentPrompts.indexOfFirst { p -> p.id == updatedPrompt.id }
+                                if (index != -1) {
+                                    currentPrompts[index] = updatedPrompt
+                                    PromptRepository.savePrompts(context, currentPrompts)
+                                    Toast.makeText(context, "Changes saved!", Toast.LENGTH_SHORT).show()
+                                    navController.popBackStack()
+                                } else {
+                                    Toast.makeText(
+                                        context,
+                                        "Error: Could not find original banana to update.",
+                                        Toast.LENGTH_LONG
                                     ).show()
                                 }
                             }
-                        }
-
-                        originalPrompt?.let {
-                            val updatedPrompt = it.copy(
-                                title = title,
-                                promptText = promptText,
-                                previewImage = finalImageIdentifier,
-                                backgroundAlignmentY = if (selectedImageUri != null || imageWasCleared) null else it.backgroundAlignmentY
-                            )
-                            val currentPrompts =
-                                PromptRepository.loadPrompts(context).toMutableList()
-                            val index =
-                                currentPrompts.indexOfFirst { p -> p.id == updatedPrompt.id }
-                            if (index != -1) {
-                                currentPrompts[index] = updatedPrompt
-                                PromptRepository.savePrompts(context, currentPrompts)
-                                Toast.makeText(context, "Changes saved!", Toast.LENGTH_SHORT).show()
-                                navController.popBackStack()
-                            } else {
-                                Toast.makeText(
-                                    context,
-                                    "Error: Could not find original banana to update.",
-                                    Toast.LENGTH_LONG
-                                ).show()
-                            }
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    enabled = !isLoading && originalPrompt != null
-                ) {
-                    Text("Save Banana")
+                        },
+                        backdrop = backdrop,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Save Banana")
+                    }
                 }
             }
         }
