@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Android
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -34,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -58,8 +60,6 @@ import com.techfox.bananaprompt.data.Prompt
 import com.techfox.bananaprompt.data.PromptRepository
 import com.techfox.bananaprompt.navigation.Screen
 import com.techfox.bananaprompt.ui.components.PromptCard
-import com.techfox.bananaprompt.ui.components.liquidglass.LocalBackdrop
-import com.techfox.bananaprompt.ui.components.liquidglass.LiquidGlassDialog
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -83,7 +83,6 @@ fun HomeScreen(
     animatedVisibilityScope: AnimatedVisibilityScope
 ) {
     val context = LocalContext.current
-    val backdrop = LocalBackdrop.current
     var prompts by remember { mutableStateOf<List<Prompt>>(emptyList()) }
     var pinnedPromptIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var isLoading by remember { mutableStateOf(true) }
@@ -164,29 +163,34 @@ fun HomeScreen(
     }
 
     selectedPromptForPin?.let { prompt ->
-        val isPinned = pinnedPromptIds.contains(prompt.id)
-        val canPin = pinnedPromptIds.size < 10 || isPinned
-        
-        if (backdrop != null) {
-            LiquidGlassDialog(
-                onDismissRequest = { selectedPromptForPin = null },
-                backdrop = backdrop,
-                title = if (isPinned) "Unpin Prompt?" else "Pin Prompt?",
-                text = when {
-                    isPinned -> "Remove this prompt from featured section?"
-                    pinnedPromptIds.size >= 10 -> "You can only pin up to 10 prompts. Unpin another prompt first."
-                    else -> "Pin this prompt to featured section?"
-                },
-                confirmText = if (canPin) (if (isPinned) "Unpin" else "Pin") else null,
-                dismissText = "Cancel",
-                onConfirm = {
-                    togglePin(prompt)
-                    selectedPromptForPin = null
-                },
-                onDismiss = { selectedPromptForPin = null },
-                confirmEnabled = canPin
-            )
-        }
+        AlertDialog(
+            onDismissRequest = { selectedPromptForPin = null },
+            title = { Text(if (pinnedPromptIds.contains(prompt.id)) "Unpin Prompt?" else "Pin Prompt?") },
+            text = {
+                if (pinnedPromptIds.contains(prompt.id)) {
+                    Text("Remove this prompt from featured section?")
+                } else if (pinnedPromptIds.size >= 10) {
+                    Text("You can only pin up to 10 prompts. Unpin another prompt first.")
+                } else {
+                    Text("Pin this prompt to featured section?")
+                }
+            },
+            confirmButton = {
+                if (pinnedPromptIds.size < 10 || pinnedPromptIds.contains(prompt.id)) {
+                    TextButton(onClick = {
+                        togglePin(prompt)
+                        selectedPromptForPin = null
+                    }) {
+                        Text(if (pinnedPromptIds.contains(prompt.id)) "Unpin" else "Pin")
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { selectedPromptForPin = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 
     Scaffold(
