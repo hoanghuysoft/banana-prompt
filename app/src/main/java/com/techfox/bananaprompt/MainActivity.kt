@@ -200,6 +200,7 @@ fun LiquidGlassFAB(
                     lens(16f.dp.toPx(), 32f.dp.toPx())
                 },
                 layerBlock = {
+                    clip = false  // Prevent clipping during scale animation
                     val progress = progressAnimation.value
                     val maxScale = (size.width + 16f.dp.toPx()) / size.width
                     val scale = lerp(1f, maxScale, progress)
