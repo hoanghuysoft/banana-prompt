@@ -76,9 +76,8 @@ class MainActivity : ComponentActivity() {
                 val navController = rememberNavController()
                 var isNavigationVisible by remember { mutableStateOf(true) }
                 
-                // Use pure black background for dark mode, white for light mode
-                val isDarkTheme = isSystemInDarkTheme()
-                val backgroundColor = if (isDarkTheme) Color.Black else Color.White
+                // Use theme background (Material dark uses dark gray, not pure black)
+                val backgroundColor = MaterialTheme.colorScheme.background
                 
                 // Create the backdrop with background color for proper glass effect
                 val backdrop = rememberLayerBackdrop {
