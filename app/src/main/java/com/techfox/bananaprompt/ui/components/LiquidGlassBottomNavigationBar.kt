@@ -175,7 +175,7 @@ private fun RowScope.LiquidBottomTab(
     val scale = LocalLiquidBottomTabScale.current
     Column(
         modifier = modifier
-            .clip(Capsule)
+            .clip(Capsule())
             .clickable(
                 interactionSource = null,
                 indication = null,
@@ -344,7 +344,7 @@ private fun LiquidBottomTabs(
                 }
                 .drawBackdrop(
                     backdrop = backdrop,
-                    shape = { Capsule },
+                    shape = { Capsule() },
                     effects = {
                         vibrancy()
                         blur(8f.dp.toPx())
@@ -382,7 +382,7 @@ private fun LiquidBottomTabs(
                     }
                     .drawBackdrop(
                         backdrop = backdrop,
-                        shape = { Capsule },
+                        shape = { Capsule() },
                         effects = {
                             val progress = dampedDragAnimation.pressProgress
                             vibrancy()
@@ -421,7 +421,7 @@ private fun LiquidBottomTabs(
                 .then(dampedDragAnimation.modifier)
                 .drawBackdrop(
                     backdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop),
-                    shape = { Capsule },
+                    shape = { Capsule() },
                     effects = {
                         val progress = dampedDragAnimation.pressProgress
                         lens(

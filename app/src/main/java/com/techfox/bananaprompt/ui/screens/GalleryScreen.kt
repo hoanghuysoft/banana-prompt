@@ -94,13 +94,6 @@ fun GalleryScreen(
             TopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Filled.Image,
-                            contentDescription = "Gallery",
-                            modifier = Modifier.size(32.dp),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
                         Text(
                             text = "Gallery",
                             style = MaterialTheme.typography.titleLarge,
