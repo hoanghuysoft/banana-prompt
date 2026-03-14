@@ -168,7 +168,6 @@ class MainActivity : ComponentActivity() {
                                 Box(
                                     modifier = Modifier
                                         .graphicsLayer { clip = false }
-                                        .padding(8.dp)  // Extra padding for scale overflow
                                 ) {
                                     LiquidGlassFAB(
                                         backdrop = backdrop,

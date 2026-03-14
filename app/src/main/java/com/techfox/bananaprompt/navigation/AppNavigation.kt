@@ -253,7 +253,7 @@ fun AppNavHost(
                 }
             ) {
                 onNavigationVisibilityChanged(true)
-                SettingsScreen()
+                SettingsScreen(navController = navController)
             }
 
             composable(
