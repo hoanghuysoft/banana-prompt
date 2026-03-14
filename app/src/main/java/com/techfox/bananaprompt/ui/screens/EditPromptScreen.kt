@@ -25,16 +25,20 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -50,11 +54,13 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.navigation.NavController
 import com.google.genai.Client
 import com.google.genai.types.GenerateContentResponse
 import com.techfox.bananaprompt.data.Prompt
 import com.techfox.bananaprompt.data.PromptRepository
+import com.techfox.bananaprompt.ui.theme.GoogleSansFlex
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileOutputStream
@@ -139,23 +145,57 @@ fun EditPromptScreen(
         }
     }
 
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val appBarTypography = MaterialTheme.typography.copy(
+        headlineMedium = MaterialTheme.typography.displaySmall.copy(
+            fontFamily = GoogleSansFlex,
+            fontWeight = FontWeight.Normal
+        ),
+        titleLarge = MaterialTheme.typography.titleLarge.copy(
+            fontFamily = GoogleSansFlex,
+            fontWeight = FontWeight.Normal
+        )
+    )
+
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        "Edit Banana", style = MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = FontWeight.Bold
+            MaterialTheme(typography = appBarTypography) {
+                LargeTopAppBar(
+                    title = {
+                        Text(
+                            "Edit Banana",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
+                    },
+                    navigationIcon = {
+                        Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp)) {
+                            FilledTonalIconButton(
+                                onClick = { navController.popBackStack() },
+                                shapes = IconButtonDefaults.shapes(),
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    contentColor = MaterialTheme.colorScheme.onSurface
+                                ),
+                                content = {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = "Back"
+                                    )
+                                }
+                            )
+                        }
+                    },
+                    scrollBehavior = scrollBehavior,
+                    colors = TopAppBarDefaults.largeTopAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        scrolledContainerColor = MaterialTheme.colorScheme.background,
+                        titleContentColor = MaterialTheme.colorScheme.onBackground
                     )
-                },
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                }
-            )
-        }
+                )
+            }
+        },
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
     ) { innerPadding ->
         if (isLoading) {
             Column(
@@ -205,9 +245,7 @@ fun EditPromptScreen(
                         modifier = Modifier.weight(1f),
                         isError = title.isBlank() && !isLoading && promptText.isNotBlank()
                     )
-                    IconButton(
-                        // Replace the title generation onClick block with this improved version
-                        // Replace the title generation onClick block with this improved version
+                    FilledTonalIconButton(
                         onClick = {
                             scope.launch {
                                 isGeneratingTitle = true
@@ -286,17 +324,23 @@ fun EditPromptScreen(
                                 }
                             }
                         },
-                        enabled = promptText.isNotBlank() && !isGeneratingTitle
-                    ) {
-                        if (isGeneratingTitle) {
-                            CircularWavyProgressIndicator(modifier = Modifier.size(24.dp))
-                        } else {
-                            Icon(
-                                Icons.Filled.AutoAwesome,
-                                contentDescription = "Generate name with Gemini"
-                            )
+                        enabled = promptText.isNotBlank() && !isGeneratingTitle,
+                        shapes = IconButtonDefaults.shapes(),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        ),
+                        content = {
+                            if (isGeneratingTitle) {
+                                CircularWavyProgressIndicator(modifier = Modifier.size(24.dp))
+                            } else {
+                                Icon(
+                                    Icons.Filled.AutoAwesome,
+                                    contentDescription = "Generate name with Gemini"
+                                )
+                            }
                         }
-                    }
+                    )
                 }
                 if (title.isBlank() && !isLoading && promptText.isNotBlank()) { // Error message for title
                     Text(

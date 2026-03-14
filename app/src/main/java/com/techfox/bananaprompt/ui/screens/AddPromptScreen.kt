@@ -23,18 +23,20 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,8 +50,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import com.techfox.bananaprompt.ui.theme.GoogleSansFlex
 import coil3.compose.rememberAsyncImagePainter
 import com.google.genai.Client
 import com.google.genai.types.GenerateContentResponse
@@ -90,27 +95,57 @@ fun AddPromptScreen(navController: NavController, modifier: Modifier = Modifier)
         onResult = { uri: Uri? -> selectedImageUri = uri }
     )
 
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val appBarTypography = MaterialTheme.typography.copy(
+        headlineMedium = MaterialTheme.typography.displaySmall.copy(
+            fontFamily = GoogleSansFlex,
+            fontWeight = FontWeight.Normal
+        ),
+        titleLarge = MaterialTheme.typography.titleLarge.copy(
+            fontFamily = GoogleSansFlex,
+            fontWeight = FontWeight.Normal
+        )
+    )
+
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = "Add New Banana",
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = FontWeight.Bold
+            MaterialTheme(typography = appBarTypography) {
+                LargeTopAppBar(
+                    title = {
+                        Text(
+                            text = "Add New Banana",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
+                    },
+                    navigationIcon = {
+                        Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp)) {
+                            FilledTonalIconButton(
+                                onClick = { navController.popBackStack() },
+                                shapes = IconButtonDefaults.shapes(),
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    contentColor = MaterialTheme.colorScheme.onSurface
+                                ),
+                                content = {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = "Back"
+                                    )
+                                }
+                            )
+                        }
+                    },
+                    scrollBehavior = scrollBehavior,
+                    colors = TopAppBarDefaults.largeTopAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        scrolledContainerColor = MaterialTheme.colorScheme.background,
+                        titleContentColor = MaterialTheme.colorScheme.onBackground
                     )
-                },
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
-                        )
-                    }
-                }
-            )
-        }
+                )
+            }
+        },
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
     ) { innerPadding ->
         Column(
             modifier = modifier
@@ -133,7 +168,7 @@ fun AddPromptScreen(navController: NavController, modifier: Modifier = Modifier)
                 modifier = Modifier.weight(1f),
                 isError = title.isBlank() && promptText.isNotBlank() // Show error if title is blank but prompt has text
             )
-            IconButton(
+            FilledTonalIconButton(
                 onClick = {
                     scope.launch {
                         isGeneratingTitle = true
@@ -203,16 +238,22 @@ fun AddPromptScreen(navController: NavController, modifier: Modifier = Modifier)
                         }
                     }
                 },
-                enabled = promptText.isNotBlank() && !isGeneratingTitle
-            ) {
-                if (isGeneratingTitle) {
-                    CircularWavyProgressIndicator(
-                        modifier = Modifier.size(24.dp)
-                    )
-                } else {
-                    Icon(Icons.Filled.AutoAwesome, contentDescription = "Generate name with Gemini")
+                enabled = promptText.isNotBlank() && !isGeneratingTitle,
+                shapes = IconButtonDefaults.shapes(),
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface
+                ),
+                content = {
+                    if (isGeneratingTitle) {
+                        CircularWavyProgressIndicator(
+                            modifier = Modifier.size(24.dp)
+                        )
+                    } else {
+                        Icon(Icons.Filled.AutoAwesome, contentDescription = "Generate name with Gemini")
+                    }
                 }
-            }
+            )
         }
         Spacer(modifier = Modifier.height(16.dp))
 
