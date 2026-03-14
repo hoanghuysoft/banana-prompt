@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.navigation.NavController
 import com.google.genai.Client
 import com.google.genai.types.GenerateContentResponse
@@ -76,7 +77,9 @@ private const val PREFS_NAME = "BananaPromptPrefs"
 private const val KEY_GEMINI_API_KEY = "gemini_api_key"
 private const val KEY_GEMINI_MODEL_NAME = "gemini_model_name"
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class,
+    ExperimentalTextApi::class
+)
 @ExperimentalMaterial3ExpressiveApi
 @Composable
 fun EditPromptScreen(
