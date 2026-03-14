@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,13 +18,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -33,11 +34,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,12 +59,12 @@ import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.techfox.bananaprompt.ui.theme.GoogleSansFlex
 import coil3.compose.rememberAsyncImagePainter
 import com.google.genai.Client
 import com.google.genai.types.GenerateContentResponse
 import com.techfox.bananaprompt.data.Prompt
 import com.techfox.bananaprompt.data.PromptRepository
+import com.techfox.bananaprompt.ui.theme.GoogleSansFlex
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -70,33 +74,72 @@ import java.io.IOException
 import java.time.LocalDateTime
 import java.util.UUID
 
-// import kotlinx.coroutines.delay // No longer needed for simulation
-
-// Preferences Constants (ideally in a shared file)
 private const val PREFS_NAME = "BananaPromptPrefs"
 private const val KEY_GEMINI_API_KEY = "gemini_api_key"
 private const val KEY_GEMINI_MODEL_NAME = "gemini_model_name"
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class,
-    ExperimentalTextApi::class
-)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class, ExperimentalTextApi::class)
 @ExperimentalMaterial3ExpressiveApi
 @Composable
-fun AddPromptScreen(navController: NavController, modifier: Modifier = Modifier) {
+fun AddPromptScreen(
+    navController: NavController,
+    promptId: String? = null,
+    modifier: Modifier = Modifier
+) {
+    val isEditMode = promptId != null
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val sharedPreferences = remember { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
+
+    var originalPrompt by remember { mutableStateOf<Prompt?>(null) }
     var title by remember { mutableStateOf("") }
     var promptText by remember { mutableStateOf("") }
     var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
+    var initialLocalImageFilename by remember { mutableStateOf<String?>(null) }
+    var imageWasCleared by remember { mutableStateOf(false) }
+    var isLoading by remember { mutableStateOf(isEditMode) }
     var isGeneratingTitle by remember { mutableStateOf(false) }
 
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val sharedPreferences =
-        remember { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
+    LaunchedEffect(promptId) {
+        if (promptId == null) {
+            isLoading = false
+            return@LaunchedEffect
+        }
+        isLoading = true
+        val loaded = PromptRepository.loadPrompts(context).find { it.id == promptId }
+        if (loaded != null) {
+            originalPrompt = loaded
+            title = loaded.title
+            promptText = loaded.promptText
+            if (loaded.previewImage.isNotBlank()) initialLocalImageFilename = loaded.previewImage
+        } else {
+            Toast.makeText(context, "Error: Banana not found.", Toast.LENGTH_LONG).show()
+            navController.popBackStack()
+        }
+        isLoading = false
+    }
 
     val imagePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent(),
-        onResult = { uri: Uri? -> selectedImageUri = uri }
+        onResult = { uri: Uri? ->
+            if (uri != null) {
+                selectedImageUri = uri
+                if (isEditMode) imageWasCleared = false
+            }
+        }
     )
+
+    val currentImageModel by remember(selectedImageUri, initialLocalImageFilename, imageWasCleared, isEditMode, context) {
+        derivedStateOf {
+            if (!isEditMode) return@derivedStateOf selectedImageUri
+            when {
+                selectedImageUri != null -> selectedImageUri
+                !imageWasCleared && initialLocalImageFilename != null ->
+                    File(context.filesDir, "images/$initialLocalImageFilename")
+                else -> null
+            }
+        }
+    }
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val appBarTypography = MaterialTheme.typography.copy(
@@ -116,7 +159,7 @@ fun AddPromptScreen(navController: NavController, modifier: Modifier = Modifier)
                 LargeTopAppBar(
                     title = {
                         Text(
-                            text = "Add New Banana",
+                            text = if (isEditMode) "Edit Banana" else "Add New Banana",
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -150,227 +193,276 @@ fun AddPromptScreen(navController: NavController, modifier: Modifier = Modifier)
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
     ) { innerPadding ->
-        Column(
-            modifier = modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp),
-        ) {
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            OutlinedTextField(
-                value = title,
-                onValueChange = { title = it },
-                label = { Text("Name") },
-                modifier = Modifier.weight(1f),
-                isError = title.isBlank() && promptText.isNotBlank() // Show error if title is blank but prompt has text
-            )
-            FilledTonalIconButton(
-                onClick = {
-                    scope.launch {
-                        isGeneratingTitle = true
-                        val apiKey = sharedPreferences.getString(KEY_GEMINI_API_KEY, "") ?: ""
-                        val modelName = sharedPreferences.getString(
-                            KEY_GEMINI_MODEL_NAME,
-                            "gemini-1.5-flash"
-                        ) ?: "gemini-1.5-flash"
-
-                        if (apiKey.isBlank()) {
-                            Toast.makeText(
-                                context,
-                                "Gemini API Key not set in Settings.",
-                                Toast.LENGTH_LONG
-                            ).show()
-                            isGeneratingTitle = false
-                            return@launch
-                        }
-                        if (promptText.isBlank()) {
-                            Toast.makeText(
-                                context,
-                                "Enter your banana first to generate a name.",
-                                Toast.LENGTH_LONG
-                            ).show()
-                            isGeneratingTitle = false
-                            return@launch
-                        }
-
-                        try {
-                            val client = Client.builder().apiKey(apiKey).build()
-                            val instruction = """
-    Act as an expert "Prompt Namer" for AI art. Your task is to distill the essence of the following detailed prompt into a concise and memorable title.
-
-    **Guidelines:**
-    - Length: 3 to 7 words.
-    - Capture the main subject, mood, and artistic style.
-    - Output ONLY the title itself. No introductions, explanations, quotes, or special characters.
-
-    **Prompt to title:**
-    "$promptText"
-    """
-                            val response: GenerateContentResponse = withContext(Dispatchers.IO) {
-                                client.models.generateContent(modelName, instruction, null)
-                            }
-
-                            val generatedText = response.text()
-
-                            if (!generatedText.isNullOrBlank()) {
-                                title = generatedText.trim()
-                                Toast.makeText(context, "Banana name generated!", Toast.LENGTH_SHORT)
-                                    .show()
-                            } else {
-                                Toast.makeText(
-                                    context,
-                                    "Gemini couldn't generate a name. Try different banana.",
-                                    Toast.LENGTH_LONG
-                                ).show()
-                            }
-                        } catch (e: Exception) {
-                            Toast.makeText(
-                                context,
-                                "Error generating name for this banana: ${e.localizedMessage}",
-                                Toast.LENGTH_LONG
-                            ).show()
-                        } finally {
-                            isGeneratingTitle = false
-                        }
-                    }
-                },
-                enabled = promptText.isNotBlank() && !isGeneratingTitle,
-                shapes = IconButtonDefaults.shapes(),
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = MaterialTheme.colorScheme.onSurface
-                ),
-                content = {
-                    if (isGeneratingTitle) {
-                        CircularWavyProgressIndicator(
-                            modifier = Modifier.size(24.dp)
-                        )
-                    } else {
-                        Icon(Icons.Filled.AutoAwesome, contentDescription = "Generate name with Gemini")
-                    }
-                }
-            )
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-
-        OutlinedTextField(
-            value = promptText,
-            onValueChange = { promptText = it },
-            label = { Text("Banana") },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(150.dp),
-            maxLines = 5,
-            isError = promptText.isBlank()
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-
-        if (selectedImageUri != null) {
-            Image(
-                painter = rememberAsyncImagePainter(selectedImageUri),
-                contentDescription = "Selected avatar for banana",
+        if (isLoading) {
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(200.dp)
-                    .padding(vertical = 8.dp)
-                    .clip(MaterialTheme.shapes.medium),
-                contentScale = ContentScale.Crop
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-        } else {
-            Text(
-                "No avatar selected.",
-                modifier = Modifier.padding(vertical = 8.dp),
-                textAlign = TextAlign.Center
-            )
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            if (selectedImageUri != null) {
-                FilledTonalButton(
-                    onClick = { selectedImageUri = null },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("Clear selected avatar")
-                }
-            }
-            FilledTonalButton(
-                onClick = { imagePickerLauncher.launch("image/*") },
-                modifier = Modifier.weight(1f)
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(16.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Text(if (selectedImageUri == null) "Select avatar" else "Change avatar")
-            }
-        }
-        Spacer(modifier = Modifier.height(24.dp))
-
-        FilledTonalButton(
-            onClick = {
-                if (title.isBlank() || promptText.isBlank()) {
-                    Toast.makeText(
-                        context,
-                        "Name and Banana cannot be empty",
-                        Toast.LENGTH_LONG
-                    ).show()
-                    return@FilledTonalButton
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    CircularProgressIndicator()
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("Loading banana details...")
                 }
-                var finalPreviewImageIdentifier = ""
-                if (selectedImageUri != null) {
-                    try {
-                        val imagesDir = File(context.filesDir, "images")
-                        if (!imagesDir.exists()) {
-                            imagesDir.mkdirs()
-                        }
-                        val uniqueFileName = "${UUID.randomUUID()}.jpg"
-                        val outputFile = File(imagesDir, uniqueFileName)
-                        context.contentResolver.openInputStream(selectedImageUri!!)
-                            ?.use { inputStream ->
-                                FileOutputStream(outputFile).use { outputStream ->
-                                    val bitmap = BitmapFactory.decodeStream(inputStream)
-                                    bitmap.compress(Bitmap.CompressFormat.JPEG, 85, outputStream)
-                                    finalPreviewImageIdentifier = uniqueFileName
+            }
+        } else if (isEditMode && originalPrompt == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("Could not load banana for editing.", style = MaterialTheme.typography.titleMedium)
+            }
+        } else {
+            Column(
+                modifier = modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(innerPadding)
+                    .padding(horizontal = 16.dp),
+            ) {
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        label = { Text("Name") },
+                        modifier = Modifier.weight(1f),
+                        isError = title.isBlank() && promptText.isNotBlank()
+                    )
+                    FilledTonalIconButton(
+                        onClick = {
+                            scope.launch {
+                                isGeneratingTitle = true
+                                val apiKey = sharedPreferences.getString(KEY_GEMINI_API_KEY, "") ?: ""
+                                val modelName = sharedPreferences.getString(KEY_GEMINI_MODEL_NAME, "gemini-1.5-flash") ?: "gemini-1.5-flash"
+                                if (apiKey.isBlank()) {
+                                    Toast.makeText(context, "Gemini API Key not set in Settings.", Toast.LENGTH_LONG).show()
+                                    isGeneratingTitle = false
+                                    return@launch
+                                }
+                                if (promptText.isBlank()) {
+                                    Toast.makeText(context, "Enter your banana first to generate a name.", Toast.LENGTH_LONG).show()
+                                    isGeneratingTitle = false
+                                    return@launch
+                                }
+                                try {
+                                    val client = Client.builder().apiKey(apiKey).build()
+                                    val instruction = """
+Act as an expert "Prompt Namer" for AI art. Your task is to distill the essence of the following detailed prompt into a concise and memorable title.
+**Guidelines:** Length: 3 to 7 words. Capture the main subject, mood, and artistic style. Output ONLY the title itself. No introductions, explanations, quotes, or special characters.
+**Prompt to title:** "$promptText"
+"""
+                                    val response: GenerateContentResponse = withContext(Dispatchers.IO) {
+                                        client.models.generateContent(modelName, instruction, null)
+                                    }
+                                    val generatedText = response.text()
+                                    if (!generatedText.isNullOrBlank()) {
+                                        title = generatedText.trim()
+                                        Toast.makeText(context, "Banana name generated!", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        Toast.makeText(context, "Gemini couldn't generate a name. Try different banana.", Toast.LENGTH_LONG).show()
+                                    }
+                                } catch (e: Exception) {
+                                    Toast.makeText(context, "Error generating name: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+                                } finally {
+                                    isGeneratingTitle = false
                                 }
                             }
-                    } catch (e: IOException) {
-                        e.printStackTrace()
-                        Toast.makeText(
-                            context,
-                            "Error saving avatar: ${e.message}",
-                            Toast.LENGTH_LONG
-                        ).show()
-                        return@FilledTonalButton
+                        },
+                        enabled = promptText.isNotBlank() && !isGeneratingTitle,
+                        shapes = IconButtonDefaults.shapes(),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        ),
+                        content = {
+                            if (isGeneratingTitle) {
+                                CircularWavyProgressIndicator(modifier = Modifier.size(24.dp))
+                            } else {
+                                Icon(Icons.Filled.AutoAwesome, contentDescription = "Generate name with Gemini")
+                            }
+                        }
+                    )
+                }
+                if (title.isBlank() && promptText.isNotBlank()) {
+                    Text("Name cannot be empty if banana is present", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+
+                OutlinedTextField(
+                    value = promptText,
+                    onValueChange = { promptText = it },
+                    label = { Text("Banana") },
+                    modifier = Modifier.fillMaxWidth().height(150.dp),
+                    maxLines = 5,
+                    isError = promptText.isBlank()
+                )
+                if (promptText.isBlank()) {
+                    Text("Banana cannot be empty", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+
+                if (currentImageModel != null) {
+                    Image(
+                        painter = rememberAsyncImagePainter(model = currentImageModel),
+                        contentDescription = if (isEditMode) "Avatar Preview" else "Selected avatar for banana",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(200.dp)
+                            .padding(vertical = 8.dp)
+                            .clip(MaterialTheme.shapes.medium),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Text("No avatar selected.", modifier = Modifier.padding(vertical = 8.dp), textAlign = TextAlign.Center)
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (isEditMode) {
+                        OutlinedButton(
+                            onClick = { imagePickerLauncher.launch("image/*") },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(if (currentImageModel != null) "Change Avatar" else "Select Avatar")
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                selectedImageUri = null
+                                imageWasCleared = true
+                            },
+                            modifier = Modifier.weight(1f),
+                            enabled = currentImageModel != null
+                        ) {
+                            Text("Clear Avatar")
+                        }
+                    } else {
+                        if (selectedImageUri != null) {
+                            FilledTonalButton(onClick = { selectedImageUri = null }, modifier = Modifier.weight(1f)) {
+                                Text("Clear selected avatar")
+                            }
+                        }
+                        FilledTonalButton(
+                            onClick = { imagePickerLauncher.launch("image/*") },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(if (selectedImageUri == null) "Select avatar" else "Change avatar")
+                        }
                     }
                 }
-                val newPrompt = Prompt(
-                    id = UUID.randomUUID().toString(),
-                    title = title,
-                    promptText = promptText,
-                    previewImage = finalPreviewImageIdentifier,
-                    createdDate = LocalDateTime.now().toString(),
-                    copyCount = 0
-                )
-                val currentPrompts = PromptRepository.loadPrompts(context).toMutableList()
-                currentPrompts.add(newPrompt)
-                PromptRepository.savePrompts(context, currentPrompts)
-                Toast.makeText(context, "Banana saved!", Toast.LENGTH_SHORT).show()
-                navController.popBackStack()
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-        ) {
-            Text("Save Banana")
-        }
+                Spacer(modifier = Modifier.height(24.dp))
+
+                val saveEnabled = title.isNotBlank() && promptText.isNotBlank() && (!isEditMode || originalPrompt != null)
+                Button(
+                    onClick = {
+                        if (!saveEnabled) {
+                            Toast.makeText(context, "Name and Banana cannot be empty.", Toast.LENGTH_LONG).show()
+                            return@Button
+                        }
+                        if (isEditMode && originalPrompt != null) {
+                            var finalImageIdentifier = initialLocalImageFilename ?: ""
+                            var fileToDeleteOnSave: String? = null
+                            if (selectedImageUri != null) {
+                                val newFileName = "${UUID.randomUUID()}.jpg"
+                                try {
+                                    val imagesDir = File(context.filesDir, "images")
+                                    if (!imagesDir.exists()) imagesDir.mkdirs()
+                                    val outputFile = File(imagesDir, newFileName)
+                                    context.contentResolver.openInputStream(selectedImageUri!!)?.use { inputStream ->
+                                        FileOutputStream(outputFile).use { outputStream ->
+                                            val bitmap = BitmapFactory.decodeStream(inputStream)
+                                            bitmap.compress(Bitmap.CompressFormat.JPEG, 85, outputStream)
+                                        }
+                                    }
+                                    finalImageIdentifier = newFileName
+                                    if (initialLocalImageFilename != null && initialLocalImageFilename != newFileName) {
+                                        fileToDeleteOnSave = initialLocalImageFilename
+                                    }
+                                } catch (e: IOException) {
+                                    Toast.makeText(context, "Error saving new avatar: ${e.message}", Toast.LENGTH_LONG).show()
+                                    return@Button
+                                }
+                            } else if (imageWasCleared) {
+                                finalImageIdentifier = ""
+                                if (initialLocalImageFilename != null) fileToDeleteOnSave = initialLocalImageFilename
+                            } else {
+                                finalImageIdentifier = initialLocalImageFilename ?: ""
+                            }
+                            fileToDeleteOnSave?.let {
+                                if (it.isNotBlank()) {
+                                    try { File(context.filesDir, "images/$it").delete() } catch (_: SecurityException) { }
+                                }
+                            }
+                            val updated = originalPrompt!!.copy(
+                                title = title,
+                                promptText = promptText,
+                                previewImage = finalImageIdentifier,
+                                backgroundAlignmentY = if (selectedImageUri != null || imageWasCleared) null else originalPrompt!!.backgroundAlignmentY
+                            )
+                            val list = PromptRepository.loadPrompts(context).toMutableList()
+                            val index = list.indexOfFirst { it.id == updated.id }
+                            if (index != -1) {
+                                list[index] = updated
+                                PromptRepository.savePrompts(context, list)
+                                Toast.makeText(context, "Changes saved!", Toast.LENGTH_SHORT).show()
+                                navController.popBackStack()
+                            } else {
+                                Toast.makeText(context, "Error: Could not find original banana to update.", Toast.LENGTH_LONG).show()
+                            }
+                        } else {
+                            var finalPreviewImageIdentifier = ""
+                            if (selectedImageUri != null) {
+                                try {
+                                    val imagesDir = File(context.filesDir, "images")
+                                    if (!imagesDir.exists()) imagesDir.mkdirs()
+                                    val uniqueFileName = "${UUID.randomUUID()}.jpg"
+                                    val outputFile = File(imagesDir, uniqueFileName)
+                                    context.contentResolver.openInputStream(selectedImageUri!!)?.use { inputStream ->
+                                        FileOutputStream(outputFile).use { outputStream ->
+                                            val bitmap = BitmapFactory.decodeStream(inputStream)
+                                            bitmap.compress(Bitmap.CompressFormat.JPEG, 85, outputStream)
+                                        }
+                                    }
+                                    finalPreviewImageIdentifier = uniqueFileName
+                                } catch (e: IOException) {
+                                    Toast.makeText(context, "Error saving avatar: ${e.message}", Toast.LENGTH_LONG).show()
+                                    return@Button
+                                }
+                            }
+                            val newPrompt = Prompt(
+                                id = UUID.randomUUID().toString(),
+                                title = title,
+                                promptText = promptText,
+                                previewImage = finalPreviewImageIdentifier,
+                                createdDate = LocalDateTime.now().toString(),
+                                copyCount = 0
+                            )
+                            val list = PromptRepository.loadPrompts(context).toMutableList()
+                            list.add(newPrompt)
+                            PromptRepository.savePrompts(context, list)
+                            Toast.makeText(context, "Banana saved!", Toast.LENGTH_SHORT).show()
+                            navController.popBackStack()
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    enabled = saveEnabled
+                ) {
+                    Text("Save Banana")
+                }
+            }
         }
     }
 }

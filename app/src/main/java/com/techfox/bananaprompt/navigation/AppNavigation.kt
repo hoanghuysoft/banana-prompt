@@ -16,7 +16,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.techfox.bananaprompt.ui.screens.AddPromptScreen
-import com.techfox.bananaprompt.ui.screens.EditPromptScreen
 import com.techfox.bananaprompt.ui.screens.HomeScreen
 import com.techfox.bananaprompt.ui.screens.PromptDetailScreen
 import com.techfox.bananaprompt.ui.screens.SettingsScreen
@@ -290,7 +289,7 @@ fun AppNavHost(
                 onNavigationVisibilityChanged(false) // Hide navigation for edit screen
                 val promptId = backStackEntry.arguments?.getString("promptId")
                 if (promptId != null) {
-                    EditPromptScreen(navController = navController, promptId = promptId)
+                    AddPromptScreen(navController = navController, promptId = promptId)
                 } else {
                     navController.popBackStack()
                 }
