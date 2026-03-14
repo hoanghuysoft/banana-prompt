@@ -22,9 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.foundation.layout.Box
@@ -32,7 +30,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
@@ -393,30 +390,26 @@ fun EditPromptScreen(
                 }
                 Spacer(modifier = Modifier.height(8.dp))
 
-                ButtonGroup(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    overflowIndicator = { state ->
-                        IconButton(onClick = { state.show() }) {
-                            Icon(
-                                Icons.Filled.MoreHoriz,
-                                contentDescription = "More options"
-                            )
-                        }
-                    }
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    clickableItem(
+                    OutlinedButton(
                         onClick = { imagePickerLauncher.launch("image/*") },
-                        label = if (currentImageModel != null) "Change Avatar" else "Select Avatar"
-                    )
-                    clickableItem(
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(if (currentImageModel != null) "Change Avatar" else "Select Avatar")
+                    }
+                    OutlinedButton(
                         onClick = {
                             selectedImageUri = null
                             imageWasCleared = true
                         },
-                        label = "Clear Avatar",
+                        modifier = Modifier.weight(1f),
                         enabled = currentImageModel != null
-                    )
+                    ) {
+                        Text("Clear Avatar")
+                    }
                 }
                 Spacer(modifier = Modifier.height(24.dp))
 
