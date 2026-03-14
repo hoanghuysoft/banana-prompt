@@ -40,12 +40,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -53,9 +49,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.rememberAsyncImagePainter
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
 import com.techfox.bananaprompt.data.Prompt
 import com.techfox.bananaprompt.data.PromptRepository
 import java.io.File
@@ -69,7 +62,6 @@ fun PromptCard(
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
     isPinned: Boolean = false,
-    backdrop: Backdrop,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope
 ) {
@@ -88,51 +80,7 @@ fun PromptCard(
         "https://picsum.photos/seed/$colorSeed/400/300"
     }
 
-    val density = LocalDensity.current
-    val blurPx = with(density) { 6.dp.toPx() }
-    val surfaceContainer = MaterialTheme.colorScheme.surfaceContainer
-    val tintBrush = Brush.verticalGradient(
-        colors = listOf(
-            Color.Transparent,
-            surfaceContainer.copy(alpha = 0.2f),
-            surfaceContainer.copy(alpha = 0.5f),
-            surfaceContainer.copy(alpha = 0.8f),
-            surfaceContainer.copy(alpha = 1.0f)
-        ),
-        startY = 0f,
-        endY = Float.POSITIVE_INFINITY
-    )
-
     with(sharedTransitionScope) {
-        val progressiveBlurOverlay = Modifier
-            .fillMaxSize()
-            .sharedBounds(
-                sharedContentState = rememberSharedContentState(key = "gradient-${prompt.id}"),
-                animatedVisibilityScope = animatedVisibilityScope,
-                resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillBounds),
-                zIndexInOverlay = 1f
-            )
-            .drawBackdrop(
-                backdrop = backdrop,
-                shape = { RectangleShape },
-                effects = { blur(blurPx) }
-            )
-            .drawWithContent {
-                drawContent()
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        Color.Transparent,
-                        Color.Black,
-                        startY = 0f,
-                        endY = size.height
-                    ),
-                    blendMode = BlendMode.DstIn
-                )
-            }
-            .drawWithContent {
-                drawContent()
-                drawRect(brush = tintBrush)
-            }
         Card(
             modifier = modifier
                 .sharedBounds(
@@ -183,7 +131,29 @@ fun PromptCard(
                                 ),
                             contentScale = ContentScale.Crop
                         )
-                        Box(modifier = Modifier.then(progressiveBlurOverlay))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .sharedBounds(
+                                    sharedContentState = rememberSharedContentState(key = "gradient-${prompt.id}"),
+                                    animatedVisibilityScope = animatedVisibilityScope,
+                                    resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillBounds),
+                                    zIndexInOverlay = 1f
+                                )
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.2f),
+                                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.5f),
+                                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.8f),
+                                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 1.0f)
+                                        ),
+                                        startY = 0f,
+                                        endY = Float.POSITIVE_INFINITY
+                                    )
+                                )
+                        )
                     } else {
                         Image(
                             painter = rememberAsyncImagePainter(model = randomImageUrl),
@@ -196,7 +166,29 @@ fun PromptCard(
                                 ),
                             contentScale = ContentScale.Crop
                         )
-                        Box(modifier = Modifier.then(progressiveBlurOverlay))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .sharedBounds(
+                                    sharedContentState = rememberSharedContentState(key = "gradient-${prompt.id}"),
+                                    animatedVisibilityScope = animatedVisibilityScope,
+                                    resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillBounds),
+                                    zIndexInOverlay = 1f
+                                )
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.2f),
+                                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.5f),
+                                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.8f),
+                                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 1.0f)
+                                        ),
+                                        startY = 0f,
+                                        endY = Float.POSITIVE_INFINITY
+                                    )
+                                )
+                        )
                     }
 
                     FilledTonalIconButton(

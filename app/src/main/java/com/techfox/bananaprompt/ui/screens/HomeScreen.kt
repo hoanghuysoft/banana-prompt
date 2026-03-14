@@ -58,7 +58,6 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.techfox.bananaprompt.data.Prompt
 import com.techfox.bananaprompt.data.PromptRepository
-import com.kyant.backdrop.Backdrop
 import com.techfox.bananaprompt.navigation.Screen
 import com.techfox.bananaprompt.ui.components.PromptCard
 import java.time.LocalDateTime
@@ -79,7 +78,6 @@ enum class SortOption(val displayName: String) {
 @Composable
 fun HomeScreen(
     navController: NavController,
-    backdrop: Backdrop,
     modifier: Modifier = Modifier,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope
@@ -315,7 +313,6 @@ fun HomeScreen(
                                     .height(260.dp)
                                     .maskClip(MaterialTheme.shapes.extraLarge),
                                 isPinned = true,
-                                backdrop = backdrop,
                                 sharedTransitionScope = sharedTransitionScope,
                                 animatedVisibilityScope = animatedVisibilityScope
                             )
@@ -367,7 +364,6 @@ fun HomeScreen(
                                     .height(260.dp)
                                     .maskClip(MaterialTheme.shapes.extraLarge),
                                 isPinned = pinnedPromptIds.contains(prompt.id),
-                                backdrop = backdrop,
                                 sharedTransitionScope = sharedTransitionScope,
                                 animatedVisibilityScope = animatedVisibilityScope
                             )
@@ -449,7 +445,7 @@ fun HomeScreen(
                             selectedPromptForPin = prompt
                         },
                         isPinned = pinnedPromptIds.contains(prompt.id),
-                        backdrop = backdrop,
+                        // Pass scopes here
                         sharedTransitionScope = sharedTransitionScope,
                         animatedVisibilityScope = animatedVisibilityScope,
                         modifier = Modifier.height(260.dp)

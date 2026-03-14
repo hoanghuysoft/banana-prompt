@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.techfox.bananaprompt.data.Prompt
 import com.techfox.bananaprompt.data.PromptRepository
-import com.kyant.backdrop.Backdrop
 import com.techfox.bananaprompt.navigation.Screen
 import com.techfox.bananaprompt.ui.components.PromptCard
 
@@ -58,7 +57,6 @@ import com.techfox.bananaprompt.ui.components.PromptCard
 @Composable
 fun SearchScreen(
     navController: NavController,
-    backdrop: Backdrop,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope
 ) {
@@ -208,7 +206,6 @@ fun SearchScreen(
                         },
                         onLongClick = { },
                         isPinned = pinnedPromptIds.contains(prompt.id),
-                        backdrop = backdrop,
                         sharedTransitionScope = sharedTransitionScope,
                         animatedVisibilityScope = animatedVisibilityScope,
                         modifier = Modifier.height(260.dp)

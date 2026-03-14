@@ -101,7 +101,6 @@ class MainActivity : ComponentActivity() {
                     // Main content with layerBackdrop modifier for glass effect
                     AppNavHost(
                         navController = navController,
-                        backdrop = backdrop,
                         modifier = Modifier
                             .fillMaxSize()
                             .background(backgroundColor)

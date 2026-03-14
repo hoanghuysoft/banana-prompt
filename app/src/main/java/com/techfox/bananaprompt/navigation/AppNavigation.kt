@@ -11,7 +11,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
-import com.kyant.backdrop.Backdrop
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -41,7 +40,6 @@ sealed class Screen(val route: String) {
 @Composable
 fun AppNavHost(
     navController: NavHostController,
-    backdrop: Backdrop,
     modifier: Modifier = Modifier,
     startDestination: String = Screen.Home.route,
     onNavigationVisibilityChanged: (Boolean) -> Unit = {}
@@ -82,7 +80,6 @@ fun AppNavHost(
                 onNavigationVisibilityChanged(true)
                 HomeScreen(
                     navController = navController,
-                    backdrop = backdrop,
                     sharedTransitionScope = this@SharedTransitionLayout,
                     animatedVisibilityScope = this@composable
                 )
@@ -149,7 +146,6 @@ fun AppNavHost(
                 onNavigationVisibilityChanged(true)
                 com.techfox.bananaprompt.ui.screens.SearchScreen(
                     navController = navController,
-                    backdrop = backdrop,
                     sharedTransitionScope = this@SharedTransitionLayout,
                     animatedVisibilityScope = this@composable
                 )
