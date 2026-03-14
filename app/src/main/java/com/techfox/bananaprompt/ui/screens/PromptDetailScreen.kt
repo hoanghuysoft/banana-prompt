@@ -317,12 +317,20 @@ fun PromptDetailScreen(
                                         )
                                     },
                                     navigationIcon = {
-                                        IconButton(onClick = { navController.popBackStack() }) {
-                                            Icon(
-                                                Icons.AutoMirrored.Filled.ArrowBack,
-                                                contentDescription = "Back"
-                                            )
-                                        }
+                                        FilledTonalIconButton(
+                                            onClick = { navController.popBackStack() },
+                                            shapes = IconButtonDefaults.shapes(),
+                                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                contentColor = MaterialTheme.colorScheme.onSurface
+                                            ),
+                                            content = {
+                                                Icon(
+                                                    Icons.AutoMirrored.Filled.ArrowBack,
+                                                    contentDescription = "Back"
+                                                )
+                                            }
+                                        )
                                     },
                                     modifier = Modifier.statusBarsPadding(),
                                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
