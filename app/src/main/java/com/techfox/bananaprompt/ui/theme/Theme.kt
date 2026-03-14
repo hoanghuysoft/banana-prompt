@@ -4,13 +4,16 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.unit.dp
 
 private val DarkColorScheme = darkColorScheme(
@@ -25,7 +28,7 @@ private val LightColorScheme = lightColorScheme(
     tertiary = Pink40
 )
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalTextApi::class)
 @Composable
 fun BananaPromptTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -43,7 +46,23 @@ fun BananaPromptTheme(
 
     MaterialExpressiveTheme(
         colorScheme = colorScheme,
-        typography = Typography,
+        typography = Typography(
+            displayLarge = MaterialTheme.typography.displayLarge.copy(fontFamily = GoogleSansFlex),
+            displayMedium = MaterialTheme.typography.displayMedium.copy(fontFamily = GoogleSansFlex),
+            displaySmall = MaterialTheme.typography.displaySmall.copy(fontFamily = GoogleSansFlex),
+            headlineLarge = MaterialTheme.typography.headlineLarge.copy(fontFamily = GoogleSansFlex),
+            headlineMedium = MaterialTheme.typography.headlineMedium.copy(fontFamily = GoogleSansFlex),
+            headlineSmall = MaterialTheme.typography.headlineSmall.copy(fontFamily = GoogleSansFlex),
+            titleLarge = MaterialTheme.typography.titleLarge.copy(fontFamily = GoogleSansFlex),
+            titleMedium = MaterialTheme.typography.titleMedium.copy(fontFamily = GoogleSansFlex),
+            titleSmall = MaterialTheme.typography.titleSmall.copy(fontFamily = GoogleSansFlex),
+            bodyLarge = MaterialTheme.typography.bodyLarge.copy(fontFamily = GoogleSansFlex),
+            bodyMedium = MaterialTheme.typography.bodyMedium.copy(fontFamily = GoogleSansFlex),
+            bodySmall = MaterialTheme.typography.bodySmall.copy(fontFamily = GoogleSansFlex),
+            labelLarge = MaterialTheme.typography.labelLarge.copy(fontFamily = GoogleSansFlex),
+            labelMedium = MaterialTheme.typography.labelMedium.copy(fontFamily = GoogleSansFlex),
+            labelSmall = MaterialTheme.typography.labelSmall.copy(fontFamily = GoogleSansFlex)
+        ),
         shapes = Shapes,
         content = content
     )
