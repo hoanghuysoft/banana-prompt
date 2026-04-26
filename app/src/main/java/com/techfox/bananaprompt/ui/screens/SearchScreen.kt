@@ -69,7 +69,7 @@ fun SearchScreen(
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
 
-    LaunchedEffect(key1 = Unit) {
+    LaunchedEffect(key1 = navController.currentBackStackEntry) {
         isLoading = true
         prompts = PromptRepository.loadPrompts(context)
         pinnedPromptIds = PromptRepository.loadPinnedPromptIds(context)
@@ -88,6 +88,13 @@ fun SearchScreen(
                             it.promptText.contains(currentSearchQuery, ignoreCase = true)
                 }
             }
+        }
+    }
+    val trendingPrompts by remember(prompts) {
+        derivedStateOf {
+            prompts
+                .sortedWith(compareByDescending<Prompt> { it.openCount }.thenByDescending { it.copyCount })
+                .take(5)
         }
     }
 
@@ -141,27 +148,63 @@ fun SearchScreen(
                 CircularProgressIndicator()
             }
         } else if (currentSearchQuery.isBlank()) {
-             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f)
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        Icons.Filled.Search,
-                        contentDescription = "Search",
-                        modifier = Modifier.size(64.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
+            if (trendingPrompts.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .weight(1f)
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            Icons.Filled.Search,
+                            contentDescription = "Search",
+                            modifier = Modifier.size(64.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            "Search for your prompts",
+                            style = MaterialTheme.typography.headlineSmall,
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .weight(1f)
+                ) {
                     Text(
-                        "Search for your prompts",
-                        style = MaterialTheme.typography.headlineSmall,
-                        textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onBackground
+                        text = "Trending prompt",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                     )
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        items(trendingPrompts) { prompt ->
+                            PromptCard(
+                                prompt = prompt,
+                                onClick = {
+                                    navController.navigate(Screen.PromptDetail.createRoute(prompt.id))
+                                },
+                                onLongClick = { },
+                                isPinned = pinnedPromptIds.contains(prompt.id),
+                                sharedTransitionScope = sharedTransitionScope,
+                                animatedVisibilityScope = animatedVisibilityScope,
+                                modifier = Modifier.height(260.dp)
+                            )
+                        }
+                    }
                 }
             }
         } else if (filteredPrompts.isEmpty()) {

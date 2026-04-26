@@ -1,6 +1,8 @@
 package com.techfox.bananaprompt.ui.screens
 
 import android.content.ClipData
+import android.content.ClipboardManager
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -84,6 +86,7 @@ fun PromptDetailScreen(
     var prompt by remember { mutableStateOf<Prompt?>(null) }
     val context = LocalContext.current
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var showIngredientBottomSheet by remember { mutableStateOf(false) }
     val clipboardManager = LocalClipboard.current
     val scope = rememberCoroutineScope()
 
@@ -102,6 +105,7 @@ fun PromptDetailScreen(
 
     LaunchedEffect(promptId) {
         if (promptId != null) {
+            PromptRepository.incrementOpenCount(context, promptId)
             val allPrompts = PromptRepository.loadPrompts(context)
             prompt = allPrompts.find { it.id == promptId }
         }
@@ -178,6 +182,23 @@ fun PromptDetailScreen(
                                     }
                                 }
                             }
+                            if (currentPromptToDelete.ingredientImage.isNotBlank()) {
+                                val ingredientImageFile = File(
+                                    context.filesDir,
+                                    "images/${currentPromptToDelete.ingredientImage}"
+                                )
+                                if (ingredientImageFile.exists()) {
+                                    try {
+                                        ingredientImageFile.delete()
+                                    } catch (_: SecurityException) {
+                                        Toast.makeText(
+                                            context,
+                                            "Error deleting ingredient image.",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }
+                            }
 
                             val currentPrompts =
                                 PromptRepository.loadPrompts(context).toMutableList()
@@ -194,6 +215,84 @@ fun PromptDetailScreen(
                 TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") }
             }
         )
+    }
+
+    if (showIngredientBottomSheet && prompt != null) {
+        val ingredientImageModel = remember(prompt!!.ingredientImage, context) {
+            if (prompt!!.ingredientImage.isNotBlank()) {
+                File(context.filesDir, "images/${prompt!!.ingredientImage}")
+            } else {
+                null
+            }
+        }
+        ModalBottomSheet(
+            onDismissRequest = { showIngredientBottomSheet = false }
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+            ) {
+                Text(
+                    text = "Ingredient image",
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                if (ingredientImageModel != null && ingredientImageModel.exists()) {
+                    Image(
+                        painter = rememberAsyncImagePainter(model = ingredientImageModel),
+                        contentDescription = "Ingredient image",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(220.dp)
+                            .clip(MaterialTheme.shapes.medium),
+                        contentScale = ContentScale.Crop
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Button(
+                        onClick = {
+                            try {
+                                val manager =
+                                    context.getSystemService(ClipboardManager::class.java)
+                                val uri = Uri.fromFile(ingredientImageModel)
+                                manager?.setPrimaryClip(
+                                    ClipData.newUri(
+                                        context.contentResolver,
+                                        "Ingredient image",
+                                        uri
+                                    )
+                                )
+                                Toast.makeText(
+                                    context,
+                                    "Ingredient image copied to clipboard.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            } catch (e: Exception) {
+                                Toast.makeText(
+                                    context,
+                                    "Copy failed: ${e.localizedMessage}",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.ContentCopy,
+                            contentDescription = null
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Copy image to clipboard")
+                    }
+                } else {
+                    Text(
+                        text = "No ingredient image available.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
     }
 
     // This Layout handles the transition between the Detail View and the Full Screen Image Viewer
@@ -335,6 +434,16 @@ fun PromptDetailScreen(
                                     modifier = Modifier.statusBarsPadding(),
                                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                                     actions = {
+                                        if (prompt?.ingredientImage?.isNotBlank() == true) {
+                                            IconButton(onClick = {
+                                                showIngredientBottomSheet = true
+                                            }) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Restaurant,
+                                                    contentDescription = "Show ingredient image"
+                                                )
+                                            }
+                                        }
                                         if (prompt?.previewImage?.isNotBlank() == true) {
                                             IconButton(onClick = {
                                                 isContentImageVisible = !isContentImageVisible

@@ -8,7 +8,9 @@ data class Prompt(
     val title: String,
     val promptText: String,
     val previewImage: String,
+    val ingredientImage: String = "",
     val createdDate: String = "",
     val copyCount: Int = 0,
+    val openCount: Int = 0,
     val backgroundAlignmentY: Float? = null
 )

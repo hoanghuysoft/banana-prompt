@@ -176,6 +176,19 @@ object PromptRepository {
     }
 
     /**
+     * Increment open count for a prompt
+     */
+    fun incrementOpenCount(context: Context, promptId: String) {
+        val prompts = loadPrompts(context).toMutableList()
+        val index = prompts.indexOfFirst { it.id == promptId }
+        if (index != -1) {
+            val prompt = prompts[index]
+            prompts[index] = prompt.copy(openCount = prompt.openCount + 1)
+            savePrompts(context, prompts)
+        }
+    }
+
+    /**
      * Get a single prompt by ID
      */
     fun getPromptById(context: Context, promptId: String): Prompt? {

@@ -97,6 +97,9 @@ fun AddPromptScreen(
     var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
     var initialLocalImageFilename by remember { mutableStateOf<String?>(null) }
     var imageWasCleared by remember { mutableStateOf(false) }
+    var selectedIngredientImageUri by remember { mutableStateOf<Uri?>(null) }
+    var initialLocalIngredientImageFilename by remember { mutableStateOf<String?>(null) }
+    var ingredientImageWasCleared by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(isEditMode) }
     var isGeneratingTitle by remember { mutableStateOf(false) }
     var promptTextTouched by remember { mutableStateOf(false) }
@@ -114,6 +117,7 @@ fun AddPromptScreen(
             title = loaded.title
             promptText = loaded.promptText
             if (loaded.previewImage.isNotBlank()) initialLocalImageFilename = loaded.previewImage
+            if (loaded.ingredientImage.isNotBlank()) initialLocalIngredientImageFilename = loaded.ingredientImage
         } else {
             Toast.makeText(context, "Error: Banana not found.", Toast.LENGTH_LONG).show()
             navController.popBackStack()
@@ -130,6 +134,15 @@ fun AddPromptScreen(
             }
         }
     )
+    val ingredientImagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent(),
+        onResult = { uri: Uri? ->
+            if (uri != null) {
+                selectedIngredientImageUri = uri
+                if (isEditMode) ingredientImageWasCleared = false
+            }
+        }
+    )
 
     val currentImageModel by remember(selectedImageUri, initialLocalImageFilename, imageWasCleared, isEditMode, context) {
         derivedStateOf {
@@ -138,6 +151,23 @@ fun AddPromptScreen(
                 selectedImageUri != null -> selectedImageUri
                 !imageWasCleared && initialLocalImageFilename != null ->
                     File(context.filesDir, "images/$initialLocalImageFilename")
+                else -> null
+            }
+        }
+    }
+    val currentIngredientImageModel by remember(
+        selectedIngredientImageUri,
+        initialLocalIngredientImageFilename,
+        ingredientImageWasCleared,
+        isEditMode,
+        context
+    ) {
+        derivedStateOf {
+            if (!isEditMode) return@derivedStateOf selectedIngredientImageUri
+            when {
+                selectedIngredientImageUri != null -> selectedIngredientImageUri
+                !ingredientImageWasCleared && initialLocalIngredientImageFilename != null ->
+                    File(context.filesDir, "images/$initialLocalIngredientImageFilename")
                 else -> null
             }
         }
@@ -367,6 +397,67 @@ Act as an expert "Prompt Namer" for AI art. Your task is to distill the essence 
                 }
                 Spacer(modifier = Modifier.height(24.dp))
 
+                Text(
+                    text = "Ingredient image",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                if (currentIngredientImageModel != null) {
+                    Image(
+                        painter = rememberAsyncImagePainter(model = currentIngredientImageModel),
+                        contentDescription = "Ingredient image preview",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(200.dp)
+                            .padding(vertical = 8.dp)
+                            .clip(MaterialTheme.shapes.medium),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Text("No ingredient image selected.", modifier = Modifier.padding(vertical = 8.dp), textAlign = TextAlign.Center)
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (isEditMode) {
+                        OutlinedButton(
+                            onClick = { ingredientImagePickerLauncher.launch("image/*") },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(if (currentIngredientImageModel != null) "Change Ingredient" else "Select Ingredient")
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                selectedIngredientImageUri = null
+                                ingredientImageWasCleared = true
+                            },
+                            modifier = Modifier.weight(1f),
+                            enabled = currentIngredientImageModel != null
+                        ) {
+                            Text("Clear Ingredient")
+                        }
+                    } else {
+                        if (selectedIngredientImageUri != null) {
+                            FilledTonalButton(
+                                onClick = { selectedIngredientImageUri = null },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Clear ingredient")
+                            }
+                        }
+                        FilledTonalButton(
+                            onClick = { ingredientImagePickerLauncher.launch("image/*") },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(if (selectedIngredientImageUri == null) "Select ingredient" else "Change ingredient")
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(24.dp))
+
                 val saveEnabled = title.isNotBlank() && promptText.isNotBlank() && (!isEditMode || originalPrompt != null)
                 Button(
                     onClick = {
@@ -379,6 +470,8 @@ Act as an expert "Prompt Namer" for AI art. Your task is to distill the essence 
                         if (isEditMode && originalPrompt != null) {
                             var finalImageIdentifier = initialLocalImageFilename ?: ""
                             var fileToDeleteOnSave: String? = null
+                            var finalIngredientImageIdentifier = initialLocalIngredientImageFilename ?: ""
+                            var ingredientFileToDeleteOnSave: String? = null
                             if (selectedImageUri != null) {
                                 val newFileName = "${UUID.randomUUID()}.jpg"
                                 try {
@@ -405,7 +498,38 @@ Act as an expert "Prompt Namer" for AI art. Your task is to distill the essence 
                             } else {
                                 finalImageIdentifier = initialLocalImageFilename ?: ""
                             }
+                            if (selectedIngredientImageUri != null) {
+                                val newIngredientFileName = "${UUID.randomUUID()}.jpg"
+                                try {
+                                    val imagesDir = File(context.filesDir, "images")
+                                    if (!imagesDir.exists()) imagesDir.mkdirs()
+                                    val outputFile = File(imagesDir, newIngredientFileName)
+                                    context.contentResolver.openInputStream(selectedIngredientImageUri!!)?.use { inputStream ->
+                                        FileOutputStream(outputFile).use { outputStream ->
+                                            val bitmap = BitmapFactory.decodeStream(inputStream)
+                                            bitmap.compress(Bitmap.CompressFormat.JPEG, 85, outputStream)
+                                        }
+                                    }
+                                    finalIngredientImageIdentifier = newIngredientFileName
+                                    if (initialLocalIngredientImageFilename != null && initialLocalIngredientImageFilename != newIngredientFileName) {
+                                        ingredientFileToDeleteOnSave = initialLocalIngredientImageFilename
+                                    }
+                                } catch (e: IOException) {
+                                    Toast.makeText(context, "Error saving ingredient image: ${e.message}", Toast.LENGTH_LONG).show()
+                                    return@Button
+                                }
+                            } else if (ingredientImageWasCleared) {
+                                finalIngredientImageIdentifier = ""
+                                if (initialLocalIngredientImageFilename != null) ingredientFileToDeleteOnSave = initialLocalIngredientImageFilename
+                            } else {
+                                finalIngredientImageIdentifier = initialLocalIngredientImageFilename ?: ""
+                            }
                             fileToDeleteOnSave?.let {
+                                if (it.isNotBlank()) {
+                                    try { File(context.filesDir, "images/$it").delete() } catch (_: SecurityException) { }
+                                }
+                            }
+                            ingredientFileToDeleteOnSave?.let {
                                 if (it.isNotBlank()) {
                                     try { File(context.filesDir, "images/$it").delete() } catch (_: SecurityException) { }
                                 }
@@ -414,6 +538,7 @@ Act as an expert "Prompt Namer" for AI art. Your task is to distill the essence 
                                 title = title,
                                 promptText = promptText,
                                 previewImage = finalImageIdentifier,
+                                ingredientImage = finalIngredientImageIdentifier,
                                 backgroundAlignmentY = if (selectedImageUri != null || imageWasCleared) null else originalPrompt!!.backgroundAlignmentY
                             )
                             val list = PromptRepository.loadPrompts(context).toMutableList()
@@ -428,6 +553,7 @@ Act as an expert "Prompt Namer" for AI art. Your task is to distill the essence 
                             }
                         } else {
                             var finalPreviewImageIdentifier = ""
+                            var finalIngredientImageIdentifier = ""
                             if (selectedImageUri != null) {
                                 try {
                                     val imagesDir = File(context.filesDir, "images")
@@ -446,11 +572,30 @@ Act as an expert "Prompt Namer" for AI art. Your task is to distill the essence 
                                     return@Button
                                 }
                             }
+                            if (selectedIngredientImageUri != null) {
+                                try {
+                                    val imagesDir = File(context.filesDir, "images")
+                                    if (!imagesDir.exists()) imagesDir.mkdirs()
+                                    val uniqueFileName = "${UUID.randomUUID()}.jpg"
+                                    val outputFile = File(imagesDir, uniqueFileName)
+                                    context.contentResolver.openInputStream(selectedIngredientImageUri!!)?.use { inputStream ->
+                                        FileOutputStream(outputFile).use { outputStream ->
+                                            val bitmap = BitmapFactory.decodeStream(inputStream)
+                                            bitmap.compress(Bitmap.CompressFormat.JPEG, 85, outputStream)
+                                        }
+                                    }
+                                    finalIngredientImageIdentifier = uniqueFileName
+                                } catch (e: IOException) {
+                                    Toast.makeText(context, "Error saving ingredient image: ${e.message}", Toast.LENGTH_LONG).show()
+                                    return@Button
+                                }
+                            }
                             val newPrompt = Prompt(
                                 id = UUID.randomUUID().toString(),
                                 title = title,
                                 promptText = promptText,
                                 previewImage = finalPreviewImageIdentifier,
+                                ingredientImage = finalIngredientImageIdentifier,
                                 createdDate = LocalDateTime.now().toString(),
                                 copyCount = 0
                             )

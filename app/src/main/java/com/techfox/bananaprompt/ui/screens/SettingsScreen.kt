@@ -131,16 +131,22 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 tempPinJsonFile.writeText(pinString)
                 if (tempImagesDir.exists()) tempImagesDir.deleteRecursively()
                 tempImagesDir.mkdirs()
+                val imageNamesToExport = mutableSetOf<String>()
                 prompts.forEach { prompt ->
                     if (prompt.previewImage.isNotBlank()) {
-                        val sourceImageFile =
-                            File(context.filesDir, "images/${prompt.previewImage}")
-                        if (sourceImageFile.exists()) {
-                            sourceImageFile.copyTo(
-                                File(tempImagesDir, prompt.previewImage),
-                                overwrite = true
-                            )
-                        }
+                        imageNamesToExport.add(prompt.previewImage)
+                    }
+                    if (prompt.ingredientImage.isNotBlank()) {
+                        imageNamesToExport.add(prompt.ingredientImage)
+                    }
+                }
+                imageNamesToExport.forEach { imageName ->
+                    val sourceImageFile = File(context.filesDir, "images/$imageName")
+                    if (sourceImageFile.exists()) {
+                        sourceImageFile.copyTo(
+                            File(tempImagesDir, imageName),
+                            overwrite = true
+                        )
                     }
                 }
                 context.contentResolver.openOutputStream(uri)?.use { fos ->
