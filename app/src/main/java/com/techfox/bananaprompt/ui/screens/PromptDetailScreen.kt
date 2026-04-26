@@ -472,6 +472,8 @@ fun PromptDetailScreen(
                                                 onCheckedChange = {
                                                     fabMenuExpanded = !fabMenuExpanded
                                                 },
+                                                containerColor = MaterialTheme.colorScheme.primary,
+                                                contentColor = MaterialTheme.colorScheme.onPrimary,
                                                 modifier = Modifier.semantics {
                                                     stateDescription =
                                                         if (fabMenuExpanded) "Expanded" else "Collapsed"
