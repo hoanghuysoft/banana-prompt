@@ -49,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import androidx.core.graphics.drawable.toBitmap
 import androidx.navigation.NavController
 import coil3.asDrawable
@@ -254,7 +255,11 @@ fun PromptDetailScreen(
                             try {
                                 val manager =
                                     context.getSystemService(ClipboardManager::class.java)
-                                val uri = Uri.fromFile(ingredientImageModel)
+                                val uri = FileProvider.getUriForFile(
+                                    context,
+                                    "${context.packageName}.fileprovider",
+                                    ingredientImageModel
+                                )
                                 manager?.setPrimaryClip(
                                     ClipData.newUri(
                                         context.contentResolver,
