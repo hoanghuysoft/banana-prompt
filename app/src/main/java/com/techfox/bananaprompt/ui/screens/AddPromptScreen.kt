@@ -99,6 +99,8 @@ fun AddPromptScreen(
     var imageWasCleared by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(isEditMode) }
     var isGeneratingTitle by remember { mutableStateOf(false) }
+    var promptTextTouched by remember { mutableStateOf(false) }
+    var titleTouched by remember { mutableStateOf(false) }
 
     LaunchedEffect(promptId) {
         if (promptId == null) {
@@ -234,10 +236,10 @@ fun AddPromptScreen(
                 ) {
                     OutlinedTextField(
                         value = title,
-                        onValueChange = { title = it },
+                        onValueChange = { titleTouched = true; title = it },
                         label = { Text("Name") },
                         modifier = Modifier.weight(1f),
-                        isError = title.isBlank() && promptText.isNotBlank()
+                        isError = titleTouched && title.isBlank() && promptText.isNotBlank()
                     )
                     FilledTonalIconButton(
                         onClick = {
@@ -294,20 +296,20 @@ Act as an expert "Prompt Namer" for AI art. Your task is to distill the essence 
                         }
                     )
                 }
-                if (title.isBlank() && promptText.isNotBlank()) {
+                if (titleTouched && title.isBlank() && promptText.isNotBlank()) {
                     Text("Name cannot be empty if banana is present", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
                 Spacer(modifier = Modifier.height(16.dp))
 
                 OutlinedTextField(
                     value = promptText,
-                    onValueChange = { promptText = it },
+                    onValueChange = { promptTextTouched = true; promptText = it },
                     label = { Text("Banana") },
                     modifier = Modifier.fillMaxWidth().height(150.dp),
                     maxLines = 5,
-                    isError = promptText.isBlank()
+                    isError = promptTextTouched && promptText.isBlank()
                 )
-                if (promptText.isBlank()) {
+                if (promptTextTouched && promptText.isBlank()) {
                     Text("Banana cannot be empty", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
                 Spacer(modifier = Modifier.height(16.dp))
@@ -369,6 +371,8 @@ Act as an expert "Prompt Namer" for AI art. Your task is to distill the essence 
                 Button(
                     onClick = {
                         if (!saveEnabled) {
+                            promptTextTouched = true
+                            titleTouched = true
                             Toast.makeText(context, "Name and Banana cannot be empty.", Toast.LENGTH_LONG).show()
                             return@Button
                         }
