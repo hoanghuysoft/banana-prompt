@@ -23,13 +23,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -339,23 +340,23 @@ Act as an expert "Prompt Namer" for AI art. Your task is to distill the essence 
                 }
                 Spacer(modifier = Modifier.height(16.dp))
 
-                Box(modifier = Modifier.fillMaxWidth()) {
+                ExposedDropdownMenuBox(
+                    expanded = modelDropdownExpanded,
+                    onExpandedChange = { modelDropdownExpanded = !modelDropdownExpanded }
+                ) {
                     OutlinedTextField(
                         value = if (selectedModel == PromptModel.CHATGPT) "CHATGPT" else "GEMINI",
                         onValueChange = { },
                         label = { Text("Model") },
                         readOnly = true,
                         trailingIcon = {
-                            Icon(
-                                imageVector = Icons.Filled.ArrowDropDown,
-                                contentDescription = "Open model selector",
-                                modifier = Modifier.clip(MaterialTheme.shapes.small)
-                            )
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = modelDropdownExpanded)
                         },
-                        modifier = Modifier.fillMaxWidth()
-                            .clickable { modelDropdownExpanded = true }
+                        modifier = Modifier
+                            .menuAnchor()
+                            .fillMaxWidth()
                     )
-                    DropdownMenu(
+                    ExposedDropdownMenu(
                         expanded = modelDropdownExpanded,
                         onDismissRequest = { modelDropdownExpanded = false }
                     ) {
