@@ -464,6 +464,8 @@ fun PromptDetailScreen(
                             },
                             floatingActionButton = {
                                 if (prompt != null) {
+                                    val fabContainerColor = MaterialTheme.colorScheme.primaryContainer
+                                    val fabContentColor = MaterialTheme.colorScheme.onPrimaryContainer
                                     FloatingActionButtonMenu(
                                         expanded = fabMenuExpanded,
                                         button = {
@@ -472,8 +474,7 @@ fun PromptDetailScreen(
                                                 onCheckedChange = {
                                                     fabMenuExpanded = !fabMenuExpanded
                                                 },
-                                                containerColor = MaterialTheme.colorScheme.primary,
-                                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                                containerColor = { fabContainerColor },
                                                 modifier = Modifier.semantics {
                                                     stateDescription =
                                                         if (fabMenuExpanded) "Expanded" else "Collapsed"
@@ -482,7 +483,8 @@ fun PromptDetailScreen(
                                             ) {
                                                 Icon(
                                                     imageVector = if (fabMenuExpanded) Icons.Filled.Close else Icons.Filled.Edit,
-                                                    contentDescription = if (fabMenuExpanded) "Close menu" else "Open menu"
+                                                    contentDescription = if (fabMenuExpanded) "Close menu" else "Open menu",
+                                                    tint = fabContentColor
                                                 )
                                             }
                                         }
