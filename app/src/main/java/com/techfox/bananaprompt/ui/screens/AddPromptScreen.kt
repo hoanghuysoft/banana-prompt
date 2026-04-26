@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,10 +23,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -63,6 +67,7 @@ import coil3.compose.rememberAsyncImagePainter
 import com.google.genai.Client
 import com.google.genai.types.GenerateContentResponse
 import com.techfox.bananaprompt.data.Prompt
+import com.techfox.bananaprompt.data.PromptModel
 import com.techfox.bananaprompt.data.PromptRepository
 import com.techfox.bananaprompt.ui.theme.GoogleSansFlex
 import kotlinx.coroutines.Dispatchers
@@ -93,6 +98,8 @@ fun AddPromptScreen(
 
     var originalPrompt by remember { mutableStateOf<Prompt?>(null) }
     var title by remember { mutableStateOf("") }
+    var selectedModel by remember { mutableStateOf(PromptModel.GEMINI) }
+    var modelDropdownExpanded by remember { mutableStateOf(false) }
     var promptText by remember { mutableStateOf("") }
     var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
     var initialLocalImageFilename by remember { mutableStateOf<String?>(null) }
@@ -115,6 +122,7 @@ fun AddPromptScreen(
         if (loaded != null) {
             originalPrompt = loaded
             title = loaded.title
+            selectedModel = loaded.model
             promptText = loaded.promptText
             if (loaded.previewImage.isNotBlank()) initialLocalImageFilename = loaded.previewImage
             if (loaded.ingredientImage.isNotBlank()) initialLocalIngredientImageFilename = loaded.ingredientImage
@@ -331,6 +339,44 @@ Act as an expert "Prompt Namer" for AI art. Your task is to distill the essence 
                 }
                 Spacer(modifier = Modifier.height(16.dp))
 
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(
+                        value = if (selectedModel == PromptModel.CHATGPT) "CHATGPT" else "GEMINI",
+                        onValueChange = { },
+                        label = { Text("Model") },
+                        readOnly = true,
+                        trailingIcon = {
+                            Icon(
+                                imageVector = Icons.Filled.ArrowDropDown,
+                                contentDescription = "Open model selector",
+                                modifier = Modifier.clip(MaterialTheme.shapes.small)
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                            .clickable { modelDropdownExpanded = true }
+                    )
+                    DropdownMenu(
+                        expanded = modelDropdownExpanded,
+                        onDismissRequest = { modelDropdownExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Gemini") },
+                            onClick = {
+                                selectedModel = PromptModel.GEMINI
+                                modelDropdownExpanded = false
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("ChatGPT") },
+                            onClick = {
+                                selectedModel = PromptModel.CHATGPT
+                                modelDropdownExpanded = false
+                            }
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+
                 OutlinedTextField(
                     value = promptText,
                     onValueChange = { promptTextTouched = true; promptText = it },
@@ -536,6 +582,7 @@ Act as an expert "Prompt Namer" for AI art. Your task is to distill the essence 
                             }
                             val updated = originalPrompt!!.copy(
                                 title = title,
+                                model = selectedModel,
                                 promptText = promptText,
                                 previewImage = finalImageIdentifier,
                                 ingredientImage = finalIngredientImageIdentifier,
@@ -593,6 +640,7 @@ Act as an expert "Prompt Namer" for AI art. Your task is to distill the essence 
                             val newPrompt = Prompt(
                                 id = UUID.randomUUID().toString(),
                                 title = title,
+                                model = selectedModel,
                                 promptText = promptText,
                                 previewImage = finalPreviewImageIdentifier,
                                 ingredientImage = finalIngredientImageIdentifier,
