@@ -1,20 +1,19 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
-    id("org.jetbrains.kotlin.plugin.serialization") version "2.3.10"
+    id("org.jetbrains.kotlin.plugin.serialization") version "2.3.21"
 }
 
 android {
     namespace = "com.techfox.bananaprompt"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.techfox.bananaprompt"
         minSdk = 35
-        targetSdk = 36
-        versionCode = 5
-        versionName = "20260202.0"
+        targetSdk = 37
+        versionCode = 6
+        versionName = "202603.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
