@@ -111,8 +111,15 @@ fun LiquidGlassBottomNavigationBar(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
-    // Local state for immediate UI updates (matching original pattern)
-    var selectedTabIndex by remember { mutableIntStateOf(0) }
+    // Initialize from the actual current route so that when the bottom bar is
+    // re-composed after returning from a detail screen (AnimatedVisibility re-enter),
+    // it doesn't default to index 0 (Home) and accidentally navigate there.
+    var selectedTabIndex by remember {
+        mutableIntStateOf(
+            items.indexOfFirst { it.screen.route == navController.currentDestination?.route }
+                .coerceAtLeast(0)
+        )
+    }
     
     // Sync local state with navigation route changes (e.g., back button)
     LaunchedEffect(currentRoute) {
