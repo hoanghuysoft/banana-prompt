@@ -68,7 +68,6 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.compose.animation.core)
     implementation(libs.face.detection)
-    implementation(libs.androidx.palette)
     implementation(libs.androidx.compose.animation.graphics)
     implementation(libs.kotlinx.coroutines.play.services)
     testImplementation(libs.junit)
