@@ -61,6 +61,17 @@ fun IngredientScreen(
     var isLoading by remember { mutableStateOf(true) }
 
     var showAddDialog by remember { mutableStateOf(false) }
+
+    val savedStateHandle = navController.currentBackStackEntry?.savedStateHandle
+    val shouldShowAdd by savedStateHandle?.getStateFlow("showAddIngredient", false)?.collectAsState(initial = false) ?: remember { mutableStateOf(false) }
+
+    LaunchedEffect(shouldShowAdd) {
+        if (shouldShowAdd) {
+            showAddDialog = true
+            savedStateHandle?.set("showAddIngredient", false)
+        }
+    }
+
     var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
     var ingredientName by remember { mutableStateOf("") }
     var useEncryption by remember { mutableStateOf(false) }
@@ -110,15 +121,6 @@ fun IngredientScreen(
                 )
             )
         },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { showAddDialog = true },
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-            ) {
-                Icon(Icons.Filled.Add, contentDescription = "Add Ingredient")
-            }
-        },
         containerColor = Color.Transparent,
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
     ) { innerPadding ->
@@ -146,12 +148,14 @@ fun IngredientScreen(
                         Text(
                             "No ingredients yet",
                             style = MaterialTheme.typography.headlineSmall,
-                            textAlign = TextAlign.Center
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             "Add reference images to use later.",
                             style = MaterialTheme.typography.bodyLarge,
-                            textAlign = TextAlign.Center
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }

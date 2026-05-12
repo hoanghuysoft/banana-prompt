@@ -88,7 +88,7 @@ class MainActivity : ComponentActivity() {
                 // Check if we're on Home screen for FAB visibility
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = navBackStackEntry?.destination?.route
-                val isOnHomeScreen = currentRoute == Screen.Home.route
+                val isOnHomeScreen = currentRoute == Screen.Home.route || currentRoute == Screen.Ingredient.route
 
                 Box(modifier = Modifier.fillMaxSize()) {
                     // Background layer to prevent white flash during transitions
@@ -171,7 +171,11 @@ class MainActivity : ComponentActivity() {
                                     LiquidGlassFAB(
                                         backdrop = backdrop,
                                         onClick = {
-                                            navController.navigate(Screen.AddPrompt.route)
+                                            if (currentRoute == Screen.Ingredient.route) {
+                                                navController.currentBackStackEntry?.savedStateHandle?.set("showAddIngredient", true)
+                                            } else {
+                                                navController.navigate(Screen.AddPrompt.route)
+                                            }
                                         }
                                     )
                                 }
