@@ -3,4 +3,10 @@
     <files-path
         name="app_images"
         path="images/" />
+    <files-path
+        name="app_ingredients"
+        path="ingredients/" />
+    <cache-path
+        name="app_cache"
+        path="." />
 </paths>
