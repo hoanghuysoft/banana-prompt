@@ -33,7 +33,7 @@ fun AppBottomNavigationBar(navController: NavController) {
     val items = listOf(
         BottomNavItem("Home", R.drawable.avd_home_transition, Screen.Home),
         BottomNavItem("Search", Icons.Filled.Search, Screen.Search),
-        BottomNavItem("Gallery", Icons.Filled.Image, Screen.Gallery),
+        BottomNavItem("Ingredients", Icons.Filled.Image, Screen.Ingredient),
         BottomNavItem("Settings", R.drawable.avd_settings_transition, Screen.Settings)
     )
 

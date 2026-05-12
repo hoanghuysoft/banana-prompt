@@ -23,7 +23,7 @@ import com.techfox.bananaprompt.ui.screens.SettingsScreen
 sealed class Screen(val route: String) {
     object Home : Screen("home")
     object Search : Screen("search")
-    object Gallery : Screen("gallery")
+    object Ingredient : Screen("ingredient")
     object AddPrompt : Screen("add_prompt")
     object PromptDetail : Screen("prompt_detail/{promptId}") {
         fun createRoute(promptId: String) = "prompt_detail/$promptId"
@@ -151,7 +151,7 @@ fun AppNavHost(
             }
 
             composable(
-                Screen.Gallery.route,
+                Screen.Ingredient.route,
                 enterTransition = {
                     slideInHorizontally(
                         initialOffsetX = { it },
@@ -178,7 +178,7 @@ fun AppNavHost(
                 }
             ) {
                 onNavigationVisibilityChanged(true)
-                com.techfox.bananaprompt.ui.screens.GalleryScreen(
+                com.techfox.bananaprompt.ui.screens.IngredientScreen(
                     navController = navController,
                     sharedTransitionScope = this@SharedTransitionLayout,
                     animatedVisibilityScope = this@composable

@@ -103,7 +103,7 @@ fun LiquidGlassBottomNavigationBar(
     val items = listOf(
         LiquidBottomNavItem("Home", R.drawable.avd_home_transition, Screen.Home),
         LiquidBottomNavItem("Search", Icons.Filled.Search, Screen.Search),
-        LiquidBottomNavItem("Gallery", Icons.Filled.Image, Screen.Gallery),
+        LiquidBottomNavItem("Ingredients", Icons.Filled.Image, Screen.Ingredient),
         LiquidBottomNavItem("Settings", R.drawable.avd_settings_transition, Screen.Settings)
     )
     val tabsCount = items.size
