@@ -2,7 +2,6 @@ package com.techfox.bananaprompt.ui.screens
 
 import android.content.Context
 import android.net.Uri
-import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -16,14 +15,14 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -224,7 +223,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                                             jsonString = zis.bufferedReader().readText()
                                         } else if (entryName == "pinned_prompts.json") {
                                             pinString = zis.bufferedReader().readText()
-                                        } else if (entryName.startsWith("images/") && !zipEntry!!.isDirectory) {
+                                        } else if (entryName.startsWith("images/") && !zipEntry.isDirectory) {
                                             val imageName = entryName.substringAfter("images/")
                                             if (imageName.isNotBlank()) {
                                                 val outputFile = File(appImagesDir, imageName)
@@ -412,12 +411,8 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                     try {
                         val pInfo = context.packageManager.getPackageInfo(context.packageName, 0)
                         val version = pInfo.versionName ?: "1.0"
-                        val build = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        val build =
                             pInfo.longVersionCode
-                        } else {
-                            @Suppress("DEPRECATION")
-                            pInfo.versionCode.toLong()
-                        }
                         "Version $version ($build)"
                     } catch (e: Exception) {
                         "Version 1.0"

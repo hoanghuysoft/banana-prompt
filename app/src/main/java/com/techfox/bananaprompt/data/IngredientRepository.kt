@@ -4,7 +4,6 @@ import android.content.Context
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import java.io.File
-import java.io.IOException
 
 object IngredientRepository {
     private const val INGREDIENT_FILE_NAME = "ingredients.json"
