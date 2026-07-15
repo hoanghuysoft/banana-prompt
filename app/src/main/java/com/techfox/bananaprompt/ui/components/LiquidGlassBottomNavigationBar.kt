@@ -120,7 +120,7 @@ fun LiquidGlassBottomNavigationBar(
                 .coerceAtLeast(0)
         )
     }
-    
+
     // Sync local state with navigation route changes (e.g., back button)
     LaunchedEffect(currentRoute) {
         val routeIndex = items.indexOfFirst { it.screen.route == currentRoute }
@@ -208,8 +208,7 @@ private fun LiquidTabContent(
     item: LiquidBottomNavItem,
     isSelected: Boolean
 ) {
-    val isLightTheme = !isSystemInDarkTheme()
-    val accentColor = if (isLightTheme) Color(0xFF0088FF) else Color(0xFF0091FF)
+    val accentColor = MaterialTheme.colorScheme.primary
     val iconTint = if (isSelected) {
         accentColor
     } else {
@@ -253,7 +252,7 @@ private fun LiquidBottomTabs(
     content: @Composable RowScope.() -> Unit
 ) {
     val isLightTheme = !isSystemInDarkTheme()
-    val accentColor = if (isLightTheme) Color(0xFF0088FF) else Color(0xFF0091FF)
+    val accentColor = MaterialTheme.colorScheme.primary
     val containerColor = if (isLightTheme) {
         Color(0xFFFAFAFA).copy(alpha = 0.4f)
     } else {
@@ -283,7 +282,7 @@ private fun LiquidBottomTabs(
 
         val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
         val animationScope = rememberCoroutineScope()
-        
+
         // Local currentIndex state that syncs with selectedTabIndex (matching original pattern)
         var currentIndex by remember { mutableIntStateOf(selectedTabIndex()) }
 
@@ -323,7 +322,7 @@ private fun LiquidBottomTabs(
                     currentIndex = index
                 }
         }
-        
+
         // Animate and notify when currentIndex changes
         LaunchedEffect(currentIndex) {
             dampedDragAnimation.animateToValue(currentIndex.toFloat())

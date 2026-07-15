@@ -27,6 +27,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -88,8 +89,8 @@ private const val KEY_GEMINI_MODEL_NAME = "gemini_model_name"
 @Composable
 fun AddPromptScreen(
     navController: NavController,
-    promptId: String? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    promptId: String? = null
 ) {
     val isEditMode = promptId != null
     val context = LocalContext.current
@@ -354,7 +355,7 @@ Act as an expert "Prompt Namer" for AI art. Your task is to distill the essence 
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = modelDropdownExpanded)
                         },
                         modifier = Modifier
-                            .menuAnchor()
+                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                             .fillMaxWidth()
                     )
                     ExposedDropdownMenu(
