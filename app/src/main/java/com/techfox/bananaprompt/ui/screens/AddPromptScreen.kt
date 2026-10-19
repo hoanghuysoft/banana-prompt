@@ -17,14 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-<<<<<<< HEAD
-=======
-import androidx.compose.material3.CircularWavyProgressIndicator
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
->>>>>>> f088bf444a4c0b4d70646e530c09d2fb6388f199
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
@@ -62,15 +54,10 @@ import java.io.File
 @OptIn(ExperimentalTextApi::class, ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AddPromptScreen(
-    modifier: Modifier = Modifier,
     navController: NavController,
-<<<<<<< HEAD
+    modifier: Modifier = Modifier,
     promptId: String? = null,
     viewModel: AddPromptViewModel = viewModel()
-=======
-    modifier: Modifier = Modifier,
-    promptId: String? = null
->>>>>>> f088bf444a4c0b4d70646e530c09d2fb6388f199
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
