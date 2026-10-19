@@ -1,7 +1,6 @@
 package com.techfox.bananaprompt.ui.components
 
 import androidx.compose.animation.graphics.ExperimentalAnimationGraphicsApi
-import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.material.icons.Icons
@@ -15,6 +14,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -49,14 +49,18 @@ fun AppBottomNavigationBar(navController: NavController) {
             NavigationBarItem(
                 icon = {
                     if (item.icon is Int) {
-                        val image = AnimatedImageVector.animatedVectorResource(item.icon)
                         Icon(
-                            painter = rememberAnimatedVectorPainter(image, atEnd = isSelected),
+                            painter = painterResource(id = item.icon),
                             contentDescription = item.label
                         )
                     } else if (item.icon is ImageVector) {
                         Icon(
                             imageVector = item.icon,
+                            contentDescription = item.label
+                        )
+                    } else if (item.icon is AnimatedImageVector) {
+                        Icon(
+                            painter = rememberAnimatedVectorPainter(item.icon, atEnd = isSelected),
                             contentDescription = item.label
                         )
                     }

@@ -1,13 +1,9 @@
-package com.techfox.bananaprompt.ui.components.liquidglass
+package com.techfox.bananaprompt.ui.utils
 
-import android.graphics.RuntimeShader
-import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -15,17 +11,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.util.fastCoerceIn
+import com.kyant.backdrop.RuntimeShader
+import com.kyant.backdrop.asComposeShader
+import com.kyant.backdrop.isRuntimeShaderSupported
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-/**
- * Interactive highlight effect that follows touch position.
- * Creates a radial gradient highlight at the touch point using RuntimeShader on Android 13+.
- * Direct port from the Kyant Backdrop catalog implementation.
- */
 class InteractiveHighlight(
     val animationScope: CoroutineScope,
     val position: (size: Size, offset: Offset) -> Offset = { _, offset -> offset }
@@ -46,7 +39,7 @@ class InteractiveHighlight(
     val offset: Offset get() = positionAnimation.value - startPosition
 
     private val shader =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (isRuntimeShaderSupported()) {
             RuntimeShader(
                 """
 uniform float2 size;
@@ -64,28 +57,30 @@ half4 main(float2 coord) {
             null
         }
 
+    private val shaderBrush = shader?.let { ShaderBrush(it.asComposeShader()) }
+
     val modifier: Modifier =
         Modifier.drawWithContent {
             val progress = pressProgressAnimation.value
             if (progress > 0f) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && shader != null) {
+                if (shader != null && shaderBrush != null) {
                     drawRect(
                         Color.White.copy(0.08f * progress),
                         blendMode = BlendMode.Plus
                     )
                     shader.apply {
-                        val highlightPosition = position(size, positionAnimation.value)
+                        val position = position(size, positionAnimation.value)
                         setFloatUniform("size", size.width, size.height)
-                        setColorUniform("color", Color.White.copy(0.15f * progress).toArgb())
+                        setColorUniform("color", Color.White.copy(0.15f * progress))
                         setFloatUniform("radius", size.minDimension * 1.5f)
                         setFloatUniform(
                             "position",
-                            highlightPosition.x.fastCoerceIn(0f, size.width),
-                            highlightPosition.y.fastCoerceIn(0f, size.height)
+                            position.x.fastCoerceIn(0f, size.width),
+                            position.y.fastCoerceIn(0f, size.height)
                         )
                     }
                     drawRect(
-                        ShaderBrush(shader),
+                        shaderBrush,
                         blendMode = BlendMode.Plus
                     )
                 } else {
@@ -125,14 +120,4 @@ half4 main(float2 coord) {
                 animationScope.launch { positionAnimation.snapTo(change.position) }
             }
         }
-}
-
-@Composable
-fun rememberInteractiveHighlight(
-    animationScope: CoroutineScope,
-    position: (size: Size, offset: Offset) -> Offset
-): InteractiveHighlight {
-    return remember(animationScope) {
-        InteractiveHighlight(animationScope, position)
-    }
 }

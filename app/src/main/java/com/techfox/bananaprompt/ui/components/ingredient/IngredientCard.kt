@@ -1,0 +1,129 @@
+package com.techfox.bananaprompt.ui.components.ingredient
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import com.techfox.bananaprompt.data.ImageEncryptionHelper
+import com.techfox.bananaprompt.data.Ingredient
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+
+@Composable
+fun IngredientCard(
+    ingredient: Ingredient,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    ingredientsDir: File? = null
+) {
+    val context = LocalContext.current
+    val resolvedDir = ingredientsDir ?: remember(context) { File(context.filesDir, "ingredients") }
+    val file = remember(ingredient.imagePath, resolvedDir) {
+        File(resolvedDir, ingredient.imagePath)
+    }
+
+    var bitmap by remember(ingredient.id) { mutableStateOf<Bitmap?>(null) }
+
+    if (ingredient.isEncrypted) {
+        LaunchedEffect(ingredient.id, file) {
+            withContext(Dispatchers.IO) {
+                if (file.exists()) {
+                    val bytes = file.readBytes()
+                    val finalBytes = ImageEncryptionHelper.decrypt(bytes)
+                    // Bounds subsampling to prevent loading raw full-resolution photos into unmanaged memory
+                    val boundsOptions = BitmapFactory.Options().apply {
+                        inJustDecodeBounds = true
+                    }
+                    BitmapFactory.decodeByteArray(finalBytes, 0, finalBytes.size, boundsOptions)
+                    val targetDimension = 360
+                    var sampleSize = 1
+                    while (boundsOptions.outWidth / (sampleSize * 2) >= targetDimension &&
+                        boundsOptions.outHeight / (sampleSize * 2) >= targetDimension
+                    ) {
+                        sampleSize *= 2
+                    }
+                    val decodeOptions = BitmapFactory.Options().apply {
+                        inSampleSize = sampleSize
+                    }
+                    bitmap = BitmapFactory.decodeByteArray(finalBytes, 0, finalBytes.size, decodeOptions)
+                }
+            }
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .aspectRatio(1f)
+            .clip(MaterialTheme.shapes.small)
+            .clickable { onClick() }
+            .fillMaxSize()
+    ) {
+        if (!ingredient.isEncrypted) {
+            AsyncImage(
+                model = file,
+                contentDescription = ingredient.name,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+        } else if (bitmap != null) {
+            Image(
+                bitmap = bitmap!!.asImageBitmap(),
+                contentDescription = ingredient.name,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .align(Alignment.Center),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularWavyProgressIndicator()
+            }
+        }
+
+        if (ingredient.name.isNotBlank()) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(4.dp)
+            ) {
+                Text(
+                    text = ingredient.name,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
+        }
+    }
+}

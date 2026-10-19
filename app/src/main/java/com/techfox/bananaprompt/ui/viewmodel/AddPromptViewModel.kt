@@ -1,0 +1,349 @@
+package com.techfox.bananaprompt.ui.viewmodel
+
+import android.app.Application
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.google.genai.Client
+import com.google.genai.types.GenerateContentResponse
+import com.techfox.bananaprompt.data.Prompt
+import com.techfox.bananaprompt.data.PromptModel
+import com.techfox.bananaprompt.data.PromptRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.time.LocalDateTime
+import java.util.UUID
+
+private const val PREFS_NAME = "BananaPromptPrefs"
+private const val KEY_GEMINI_API_KEY = "gemini_api_key"
+private const val KEY_GEMINI_MODEL_NAME = "gemini_model_name"
+
+data class AddPromptUiState(
+    val isEditMode: Boolean = false,
+    val originalPrompt: Prompt? = null,
+    val title: String = "",
+    val selectedModel: PromptModel = PromptModel.GEMINI,
+    val promptText: String = "",
+    val selectedImageUri: Uri? = null,
+    val initialLocalImageFilename: String? = null,
+    val imageWasCleared: Boolean = false,
+    val selectedIngredientImageUri: Uri? = null,
+    val initialLocalIngredientImageFilename: String? = null,
+    val ingredientImageWasCleared: Boolean = false,
+    val isLoading: Boolean = false,
+    val isGeneratingTitle: Boolean = false,
+    val titleTouched: Boolean = false,
+    val promptTextTouched: Boolean = false
+) {
+    val currentImageModel: Any?
+        get() {
+            if (!isEditMode) return selectedImageUri
+            return when {
+                selectedImageUri != null -> selectedImageUri
+                !imageWasCleared && initialLocalImageFilename != null -> initialLocalImageFilename
+                else -> null
+            }
+        }
+
+    val currentIngredientImageModel: Any?
+        get() {
+            if (!isEditMode) return selectedIngredientImageUri
+            return when {
+                selectedIngredientImageUri != null -> selectedIngredientImageUri
+                !ingredientImageWasCleared && initialLocalIngredientImageFilename != null -> initialLocalIngredientImageFilename
+                else -> null
+            }
+        }
+
+    val isSaveEnabled: Boolean
+        get() = title.isNotBlank() && promptText.isNotBlank() && (!isEditMode || originalPrompt != null)
+}
+
+class AddPromptViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val _uiState = MutableStateFlow(AddPromptUiState())
+    val uiState: StateFlow<AddPromptUiState> = _uiState.asStateFlow()
+
+    private val _toastEvent = MutableSharedFlow<String>()
+    val toastEvent: SharedFlow<String> = _toastEvent.asSharedFlow()
+
+    private var initializedPromptId: String? = null
+
+    fun initialize(promptId: String?) {
+        if (initializedPromptId == promptId && _uiState.value.originalPrompt != null) return
+        initializedPromptId = promptId
+
+        if (promptId == null) {
+            _uiState.update { it.copy(isEditMode = false, isLoading = false) }
+            return
+        }
+
+        _uiState.update { it.copy(isEditMode = true, isLoading = true) }
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            val loaded = PromptRepository.getPromptById(context, promptId)
+            if (loaded != null) {
+                _uiState.update {
+                    it.copy(
+                        isEditMode = true,
+                        originalPrompt = loaded,
+                        title = loaded.title,
+                        selectedModel = loaded.model,
+                        promptText = loaded.promptText,
+                        initialLocalImageFilename = loaded.previewImage.takeIf { f -> f.isNotBlank() },
+                        initialLocalIngredientImageFilename = loaded.ingredientImage.takeIf { f -> f.isNotBlank() },
+                        isLoading = false
+                    )
+                }
+            } else {
+                _uiState.update { it.copy(isLoading = false) }
+                _toastEvent.emit("Error: Banana not found.")
+            }
+        }
+    }
+
+    fun setTitle(title: String) {
+        _uiState.update { it.copy(title = title, titleTouched = true) }
+    }
+
+    fun setModel(model: PromptModel) {
+        _uiState.update { it.copy(selectedModel = model) }
+    }
+
+    fun setPromptText(promptText: String) {
+        _uiState.update { it.copy(promptText = promptText, promptTextTouched = true) }
+    }
+
+    fun setSelectedImageUri(uri: Uri?) {
+        if (uri != null) {
+            _uiState.update {
+                it.copy(
+                    selectedImageUri = uri,
+                    imageWasCleared = if (it.isEditMode) false else it.imageWasCleared
+                )
+            }
+        }
+    }
+
+    fun clearAvatar() {
+        _uiState.update {
+            it.copy(
+                selectedImageUri = null,
+                imageWasCleared = true
+            )
+        }
+    }
+
+    fun setSelectedIngredientImageUri(uri: Uri?) {
+        if (uri != null) {
+            _uiState.update {
+                it.copy(
+                    selectedIngredientImageUri = uri,
+                    ingredientImageWasCleared = if (it.isEditMode) false else it.ingredientImageWasCleared
+                )
+            }
+        }
+    }
+
+    fun clearIngredientImage() {
+        _uiState.update {
+            it.copy(
+                selectedIngredientImageUri = null,
+                ingredientImageWasCleared = true
+            )
+        }
+    }
+
+    fun generateTitle() {
+        val promptText = _uiState.value.promptText
+        if (promptText.isBlank()) {
+            viewModelScope.launch {
+                _toastEvent.emit("Enter your banana first to generate a name.")
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            val sharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val apiKey = sharedPreferences.getString(KEY_GEMINI_API_KEY, "") ?: ""
+            val modelName = sharedPreferences.getString(KEY_GEMINI_MODEL_NAME, "gemini-1.5-flash") ?: "gemini-1.5-flash"
+
+            if (apiKey.isBlank()) {
+                _toastEvent.emit("Gemini API Key not set in Settings.")
+                return@launch
+            }
+
+            _uiState.update { it.copy(isGeneratingTitle = true) }
+            try {
+                val client = Client.builder().apiKey(apiKey).build()
+                val instruction = """
+Act as an expert "Prompt Namer" for AI art. Your task is to distill the essence of the following detailed prompt into a concise and memorable title.
+**Guidelines:** Length: 3 to 7 words. Capture the main subject, mood, and artistic style. Output ONLY the title itself. No introductions, explanations, quotes, or special characters.
+**Prompt to title:** "$promptText"
+""".trimIndent()
+                val response: GenerateContentResponse = withContext(Dispatchers.IO) {
+                    client.models.generateContent(modelName, instruction, null)
+                }
+                val generatedText = response.text()
+                if (!generatedText.isNullOrBlank()) {
+                    _uiState.update { it.copy(title = generatedText.trim()) }
+                    _toastEvent.emit("Banana name generated!")
+                } else {
+                    _toastEvent.emit("Gemini couldn't generate a name. Try different banana.")
+                }
+            } catch (e: Exception) {
+                _toastEvent.emit("Error generating name: ${e.localizedMessage}")
+            } finally {
+                _uiState.update { it.copy(isGeneratingTitle = false) }
+            }
+        }
+    }
+
+    fun savePrompt(onSuccess: () -> Unit) {
+        val state = _uiState.value
+        if (!state.isSaveEnabled) {
+            _uiState.update { it.copy(titleTouched = true, promptTextTouched = true) }
+            viewModelScope.launch {
+                _toastEvent.emit("Name and Banana cannot be empty.")
+            }
+            return
+        }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            val context = getApplication<Application>()
+            try {
+                if (state.isEditMode && state.originalPrompt != null) {
+                    val original = state.originalPrompt
+                    var finalImageIdentifier: String
+                    var fileToDeleteOnSave: String? = null
+                    var finalIngredientImageIdentifier: String
+                    var ingredientFileToDeleteOnSave: String? = null
+
+                    if (state.selectedImageUri != null) {
+                        val newFileName = "${UUID.randomUUID()}.jpg"
+                        saveUriToImagesDir(context, state.selectedImageUri, newFileName)
+                        finalImageIdentifier = newFileName
+                        if (state.initialLocalImageFilename != null && state.initialLocalImageFilename != newFileName) {
+                            fileToDeleteOnSave = state.initialLocalImageFilename
+                        }
+                    } else if (state.imageWasCleared) {
+                        finalImageIdentifier = ""
+                        if (state.initialLocalImageFilename != null) fileToDeleteOnSave = state.initialLocalImageFilename
+                    } else {
+                        finalImageIdentifier = state.initialLocalImageFilename ?: ""
+                    }
+
+                    if (state.selectedIngredientImageUri != null) {
+                        val newIngredientFileName = "${UUID.randomUUID()}.jpg"
+                        saveUriToImagesDir(context, state.selectedIngredientImageUri, newIngredientFileName)
+                        finalIngredientImageIdentifier = newIngredientFileName
+                        if (state.initialLocalIngredientImageFilename != null && state.initialLocalIngredientImageFilename != newIngredientFileName) {
+                            ingredientFileToDeleteOnSave = state.initialLocalIngredientImageFilename
+                        }
+                    } else if (state.ingredientImageWasCleared) {
+                        finalIngredientImageIdentifier = ""
+                        if (state.initialLocalIngredientImageFilename != null) ingredientFileToDeleteOnSave = state.initialLocalIngredientImageFilename
+                    } else {
+                        finalIngredientImageIdentifier = state.initialLocalIngredientImageFilename ?: ""
+                    }
+
+                    fileToDeleteOnSave?.let {
+                        if (it.isNotBlank()) {
+                            try { File(context.filesDir, "images/$it").delete() } catch (_: SecurityException) { }
+                        }
+                    }
+                    ingredientFileToDeleteOnSave?.let {
+                        if (it.isNotBlank()) {
+                            try { File(context.filesDir, "images/$it").delete() } catch (_: SecurityException) { }
+                        }
+                    }
+
+                    val updated = original.copy(
+                        title = state.title,
+                        model = state.selectedModel,
+                        promptText = state.promptText,
+                        previewImage = finalImageIdentifier,
+                        ingredientImage = finalIngredientImageIdentifier,
+                        backgroundAlignmentY = if (state.selectedImageUri != null || state.imageWasCleared) null else original.backgroundAlignmentY
+                    )
+
+                    PromptRepository.updatePrompt(context, updated)
+                    withContext(Dispatchers.Main) {
+                        _toastEvent.emit("Changes saved!")
+                        onSuccess()
+                    }
+                } else {
+                    var finalPreviewImageIdentifier = ""
+                    var finalIngredientImageIdentifier = ""
+
+                    if (state.selectedImageUri != null) {
+                        val uniqueFileName = "${UUID.randomUUID()}.jpg"
+                        saveUriToImagesDir(context, state.selectedImageUri, uniqueFileName)
+                        finalPreviewImageIdentifier = uniqueFileName
+                    }
+
+                    if (state.selectedIngredientImageUri != null) {
+                        val uniqueFileName = "${UUID.randomUUID()}.jpg"
+                        saveUriToImagesDir(context, state.selectedIngredientImageUri, uniqueFileName)
+                        finalIngredientImageIdentifier = uniqueFileName
+                    }
+
+                    val newPrompt = Prompt(
+                        id = UUID.randomUUID().toString(),
+                        title = state.title,
+                        model = state.selectedModel,
+                        promptText = state.promptText,
+                        previewImage = finalPreviewImageIdentifier,
+                        ingredientImage = finalIngredientImageIdentifier,
+                        createdDate = LocalDateTime.now().toString(),
+                        copyCount = 0
+                    )
+
+                    val list = PromptRepository.loadPrompts(context).toMutableList()
+                    list.add(newPrompt)
+                    PromptRepository.savePrompts(context, list)
+
+                    withContext(Dispatchers.Main) {
+                        _toastEvent.emit("Banana saved!")
+                        onSuccess()
+                    }
+                }
+            } catch (e: IOException) {
+                withContext(Dispatchers.Main) {
+                    _toastEvent.emit("Error saving image: ${e.message}")
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    _toastEvent.emit("Error saving banana: ${e.localizedMessage}")
+                }
+            }
+        }
+    }
+
+    private fun saveUriToImagesDir(context: Context, uri: Uri, fileName: String) {
+        val imagesDir = File(context.filesDir, "images")
+        if (!imagesDir.exists()) imagesDir.mkdirs()
+        val outputFile = File(imagesDir, fileName)
+        context.contentResolver.openInputStream(uri)?.use { inputStream ->
+            FileOutputStream(outputFile).use { outputStream ->
+                val bitmap = BitmapFactory.decodeStream(inputStream)
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 85, outputStream)
+            }
+        }
+    }
+}

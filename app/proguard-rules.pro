@@ -12,10 +12,28 @@
 #   public *;
 #}
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Line numbers for release stack traces
+-keepattributes SourceFile,LineNumberTable
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# ObjectBox
+-keepclassmembers class * {
+    @io.objectbox.annotation.Entity <fields>;
+}
+-keep class io.objectbox.annotation.Entity
+-keep class io.objectbox.annotation.Id
+-keep class * extends io.objectbox.BoxStore { *; }
+-keep class * extends io.objectbox.Cursor { *; }
+-keep class com.techfox.bananaprompt.data.db.** { *; }
+
+# Kotlin Serialization
+-keepattributes *Annotation*, InnerClasses
+-dontnote kotlinx.serialization.SerializationKt
+-keepclassmembers class com.techfox.bananaprompt.data.** {
+    *** Companion;
+}
+-keepclasseswithmembers class com.techfox.bananaprompt.data.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+
+# Google Auth Library optional logger
+-dontwarn org.slf4j.**

@@ -1,0 +1,143 @@
+{
+  "_note1": "KEEP THIS FILE! Check it into a version control system (VCS) like git.",
+  "_note2": "ObjectBox manages crucial IDs for your object model. See docs for details.",
+  "_note3": "If you have VCS merge conflicts, you must resolve them according to ObjectBox docs.",
+  "entities": [
+    {
+      "id": "1:6110127842308924665",
+      "lastPropertyId": "6:4745501630352268748",
+      "name": "IngredientEntity",
+      "properties": [
+        {
+          "id": "1:6026059001406626144",
+          "name": "id",
+          "type": 6,
+          "flags": 129
+        },
+        {
+          "id": "2:5025930645475336438",
+          "name": "uuid",
+          "indexId": "1:6583651858818083583",
+          "type": 9,
+          "flags": 2080
+        },
+        {
+          "id": "3:4332800459870220554",
+          "name": "name",
+          "type": 9
+        },
+        {
+          "id": "4:2949239470908769902",
+          "name": "imagePath",
+          "type": 9
+        },
+        {
+          "id": "5:55311389143587067",
+          "name": "isEncrypted",
+          "type": 1
+        },
+        {
+          "id": "6:4745501630352268748",
+          "name": "createdAtMillis",
+          "indexId": "2:2080245903516991425",
+          "type": 6,
+          "flags": 8
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "2:7388172471185136096",
+      "lastPropertyId": "13:5215740162588196134",
+      "name": "PromptEntity",
+      "properties": [
+        {
+          "id": "1:91070813322121063",
+          "name": "id",
+          "type": 6,
+          "flags": 129
+        },
+        {
+          "id": "2:6483944546070232586",
+          "name": "uuid",
+          "indexId": "3:5619348649317074153",
+          "type": 9,
+          "flags": 2080
+        },
+        {
+          "id": "3:2547443889235146487",
+          "name": "title",
+          "type": 9
+        },
+        {
+          "id": "4:2033199702056510087",
+          "name": "model",
+          "type": 9
+        },
+        {
+          "id": "5:8451299243851405258",
+          "name": "promptText",
+          "type": 9
+        },
+        {
+          "id": "6:4290538777624265713",
+          "name": "previewImage",
+          "type": 9
+        },
+        {
+          "id": "7:4677165223286597446",
+          "name": "ingredientImage",
+          "type": 9
+        },
+        {
+          "id": "8:4686407979309416140",
+          "name": "createdDate",
+          "indexId": "4:543419640750953321",
+          "type": 9,
+          "flags": 2048
+        },
+        {
+          "id": "9:7284698112348926525",
+          "name": "copyCount",
+          "type": 5
+        },
+        {
+          "id": "10:8475186120822050682",
+          "name": "openCount",
+          "type": 5
+        },
+        {
+          "id": "11:1380486726034003980",
+          "name": "backgroundAlignmentY",
+          "type": 7
+        },
+        {
+          "id": "12:5681299779222444846",
+          "name": "isPinned",
+          "indexId": "5:1701654709789306057",
+          "type": 1,
+          "flags": 8
+        },
+        {
+          "id": "13:5215740162588196134",
+          "name": "createdAtMillis",
+          "indexId": "6:109377924843908791",
+          "type": 6,
+          "flags": 8
+        }
+      ],
+      "relations": []
+    }
+  ],
+  "lastEntityId": "2:7388172471185136096",
+  "lastIndexId": "6:109377924843908791",
+  "lastRelationId": "0:0",
+  "lastSequenceId": "0:0",
+  "modelVersion": 5,
+  "modelVersionParserMinimum": 5,
+  "retiredEntityUids": [],
+  "retiredIndexUids": [],
+  "retiredPropertyUids": [],
+  "retiredRelationUids": [],
+  "version": 1
+}

@@ -1,4 +1,4 @@
-package com.techfox.bananaprompt.ui.components.liquidglass
+package com.techfox.bananaprompt.ui.utils
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -12,10 +12,6 @@ import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.util.fastFirstOrNull
 
-/**
- * Custom drag gesture detector that allows inspection without consuming events.
- * This enables both drag gestures and tap gestures to work on overlapping components.
- */
 suspend fun PointerInputScope.inspectDragGestures(
     onDragStart: (down: PointerInputChange) -> Unit = {},
     onDragEnd: (change: PointerInputChange) -> Unit = {},

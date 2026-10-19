@@ -1,4 +1,4 @@
-package com.techfox.bananaprompt.ui.components.liquidglass
+package com.techfox.bananaprompt.ui.utils
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -10,16 +10,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.time.Clock
 
-/**
- * A damped drag animation utility for smooth tab selection with physics-based animations.
- * Direct port from the Kyant Backdrop catalog implementation.
- */
 class DampedDragAnimation(
     private val animationScope: CoroutineScope,
     val initialValue: Float,
@@ -116,6 +112,18 @@ class DampedDragAnimation(
         }
     }
 
+    fun snapToValue(value: Float) {
+        val targetValue = value.coerceIn(valueRange)
+        animationScope.launch {
+            mutatorMutex.mutate {
+                valueAnimation.snapTo(targetValue)
+                if (velocity != 0f) {
+                    velocityAnimation.snapTo(0f)
+                }
+            }
+        }
+    }
+
     fun animateToValue(value: Float) {
         animationScope.launch {
             mutatorMutex.mutate {
@@ -132,7 +140,7 @@ class DampedDragAnimation(
 
     private fun updateVelocity() {
         velocityTracker.addPosition(
-            System.currentTimeMillis(),
+            Clock.System.now().toEpochMilliseconds(),
             Offset(value, 0f)
         )
         val targetVelocity = velocityTracker.calculateVelocity().x / (valueRange.endInclusive - valueRange.start)

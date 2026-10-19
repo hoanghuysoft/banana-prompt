@@ -1,197 +1,218 @@
+@file:OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+
 package com.techfox.bananaprompt.data
 
 import android.content.Context
-import kotlinx.serialization.builtins.serializer
-import kotlinx.serialization.json.Json
-import java.io.File
-import java.io.IOException
+import com.techfox.bananaprompt.data.db.AppDatabase
+import com.techfox.bananaprompt.data.db.PromptEntity
+import com.techfox.bananaprompt.data.db.PromptEntity_
+import com.techfox.bananaprompt.data.db.toEntity
+import com.techfox.bananaprompt.data.db.toPrompt
+import io.objectbox.kotlin.toFlow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
+import java.time.ZoneId
 
+/**
+ * ObjectBox-backed repository for prompts and pinned prompt state.
+ */
 object PromptRepository {
 
-    private const val PROMPT_FILE_NAME = "prompts.json"
-    private const val PINNED_PROMPTS_FILE_NAME = "pinned_prompts.json"
-
-    // Configure Json to be pretty print for easier debugging and ignore unknown keys for forward compatibility
-    private val json = Json {
-        prettyPrint = true
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-    }
-
     /**
-     * Save prompts to local storage
+     * Save/sync prompts to ObjectBox storage in a single transaction.
      */
     fun savePrompts(context: Context, prompts: List<Prompt>) {
-        try {
-            val file = File(context.filesDir, PROMPT_FILE_NAME)
-            val jsonString = json.encodeToString(
-                kotlinx.serialization.builtins.ListSerializer(Prompt.serializer()),
-                prompts
-            )
-            file.writeText(jsonString)
-        } catch (e: IOException) {
-            e.printStackTrace()
-            // Handle error (e.g., show a toast or log)
-        } catch (e: Exception) {
-            e.printStackTrace()
+        val db = AppDatabase.getInstance(context)
+        val box = db.promptBox
+        db.boxStore.runInTx {
+            val existingByUuid = box.all.associateBy { it.uuid }
+            val newUuids = prompts.map { it.id }.toSet()
+
+            // Remove entities that are no longer in the list
+            val toRemove = existingByUuid.filterKeys { it !in newUuids }.values
+            if (toRemove.isNotEmpty()) {
+                box.remove(toRemove)
+            }
+
+            // Put/update the entities
+            val toPut = prompts.map { prompt ->
+                val existing = existingByUuid[prompt.id]
+                val millis = try {
+                    LocalDateTime.parse(prompt.createdDate).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                } catch (_: Exception) {
+                    System.currentTimeMillis()
+                }
+                prompt.toEntity(
+                    id = existing?.id ?: 0,
+                    isPinned = existing?.isPinned ?: false,
+                    createdAtMillis = existing?.createdAtMillis?.takeIf { it > 0 } ?: millis
+                )
+            }
+            box.put(toPut)
         }
     }
 
     /**
-     * Load prompts from local storage
+     * Load all prompts from ObjectBox.
      */
     fun loadPrompts(context: Context): List<Prompt> {
-        return try {
-            val file = File(context.filesDir, PROMPT_FILE_NAME)
-            if (file.exists()) {
-                val jsonString = file.readText()
-                if (jsonString.isNotBlank()) {
-                    val loadedPrompts = json.decodeFromString(
-                        kotlinx.serialization.builtins.ListSerializer(Prompt.serializer()),
-                        jsonString
-                    )
-                    // Clean up and migrate old data
-                    loadedPrompts.map { prompt ->
-                        var updated = prompt
-
-                        // Remove http/https URLs from previewImage
-                        if (updated.previewImage.startsWith("http://") ||
-                            updated.previewImage.startsWith("https://")) {
-                            updated = updated.copy(previewImage = "")
-                        }
-
-                        // Add createdDate if missing
-                        if (updated.createdDate.isBlank()) {
-                            updated = updated.copy(createdDate = LocalDateTime.now().toString())
-                        }
-
-                        updated
-                    }
-                } else {
-                    emptyList()
-                }
-            } else {
-                emptyList()
-            }
-        } catch (e: IOException) {
-            e.printStackTrace()
-            emptyList()
-        } catch (e: kotlinx.serialization.SerializationException) {
-            e.printStackTrace()
-            emptyList()
-        } catch (e: Exception) {
-            e.printStackTrace()
-            emptyList()
-        }
+        val box = AppDatabase.getInstance(context).promptBox
+        return box.query()
+            .order(PromptEntity_.id)
+            .build()
+            .find()
+            .map { it.toPrompt() }
     }
 
     /**
-     * Save pinned prompt IDs to local storage
+     * Reactive Flow of all prompts.
+     */
+    fun observePrompts(context: Context): Flow<List<Prompt>> =
+        AppDatabase.getInstance(context).promptBox.query()
+            .order(PromptEntity_.id)
+            .build()
+            .subscribe()
+            .toFlow()
+            .map { list -> list.map { it.toPrompt() } }
+
+    /**
+     * Save pinned prompt IDs to ObjectBox.
      */
     fun savePinnedPromptIds(context: Context, pinnedIds: Set<String>) {
-        try {
-            val file = File(context.filesDir, PINNED_PROMPTS_FILE_NAME)
-            val jsonString = json.encodeToString(
-                kotlinx.serialization.builtins.SetSerializer(String.serializer()),
-                pinnedIds
-            )
-            file.writeText(jsonString)
-        } catch (e: IOException) {
-            e.printStackTrace()
-        } catch (e: Exception) {
-            e.printStackTrace()
+        val db = AppDatabase.getInstance(context)
+        val box = db.promptBox
+        db.boxStore.runInTx {
+            val all = box.all
+            var changed = false
+            all.forEach { entity ->
+                val shouldBePinned = pinnedIds.contains(entity.uuid)
+                if (entity.isPinned != shouldBePinned) {
+                    entity.isPinned = shouldBePinned
+                    changed = true
+                }
+            }
+            if (changed) {
+                box.put(all)
+            }
         }
     }
 
     /**
-     * Load pinned prompt IDs from local storage
+     * Load pinned prompt IDs from ObjectBox.
      */
     fun loadPinnedPromptIds(context: Context): Set<String> {
-        return try {
-            val file = File(context.filesDir, PINNED_PROMPTS_FILE_NAME)
-            if (file.exists()) {
-                val jsonString = file.readText()
-                if (jsonString.isNotBlank()) {
-                    json.decodeFromString(
-                        kotlinx.serialization.builtins.SetSerializer(String.serializer()),
-                        jsonString
-                    )
-                } else {
-                    emptySet()
-                }
-            } else {
-                emptySet()
-            }
-        } catch (e: IOException) {
-            e.printStackTrace()
-            emptySet()
-        } catch (e: kotlinx.serialization.SerializationException) {
-            e.printStackTrace()
-            emptySet()
-        } catch (e: Exception) {
-            e.printStackTrace()
-            emptySet()
-        }
+        val box = AppDatabase.getInstance(context).promptBox
+        return box.query(PromptEntity_.isPinned.equal(true))
+            .build()
+            .find()
+            .map { it.uuid }
+            .toSet()
     }
 
     /**
-     * Update an existing prompt
+     * Reactive Flow of pinned prompt IDs.
+     */
+    fun observePinnedPromptIds(context: Context): Flow<Set<String>> =
+        AppDatabase.getInstance(context).promptBox.query(PromptEntity_.isPinned.equal(true))
+            .build()
+            .subscribe()
+            .toFlow()
+            .map { list -> list.map { it.uuid }.toSet() }
+
+    /**
+     * Update an existing prompt or create if absent.
      */
     fun updatePrompt(context: Context, updatedPrompt: Prompt) {
-        val prompts = loadPrompts(context).toMutableList()
-        val index = prompts.indexOfFirst { it.id == updatedPrompt.id }
-        if (index != -1) {
-            prompts[index] = updatedPrompt
-            savePrompts(context, prompts)
+        val box = AppDatabase.getInstance(context).promptBox
+        val existing = box.query(PromptEntity_.uuid.equal(updatedPrompt.id)).build().findFirst()
+        if (existing != null) {
+            existing.title = updatedPrompt.title
+            existing.model = updatedPrompt.model.name
+            existing.promptText = updatedPrompt.promptText
+            existing.previewImage = updatedPrompt.previewImage
+            existing.ingredientImage = updatedPrompt.ingredientImage
+            existing.createdDate = updatedPrompt.createdDate
+            existing.copyCount = updatedPrompt.copyCount
+            existing.openCount = updatedPrompt.openCount
+            existing.backgroundAlignmentY = updatedPrompt.backgroundAlignmentY
+            box.put(existing)
+        } else {
+            val millis = try {
+                LocalDateTime.parse(updatedPrompt.createdDate).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            } catch (_: Exception) {
+                System.currentTimeMillis()
+            }
+            box.put(updatedPrompt.toEntity(id = 0, createdAtMillis = millis))
         }
     }
 
     /**
-     * Delete a prompt
+     * Delete a prompt by its UUID.
      */
     fun deletePrompt(context: Context, promptId: String) {
-        val prompts = loadPrompts(context).toMutableList()
-        prompts.removeAll { it.id == promptId }
-        savePrompts(context, prompts)
-
-        // Also remove from pinned if it was pinned
-        val pinnedIds = loadPinnedPromptIds(context).toMutableSet()
-        if (pinnedIds.remove(promptId)) {
-            savePinnedPromptIds(context, pinnedIds)
+        val box = AppDatabase.getInstance(context).promptBox
+        val existing = box.query(PromptEntity_.uuid.equal(promptId)).build().findFirst()
+        if (existing != null) {
+            box.remove(existing.id)
         }
     }
 
     /**
-     * Increment copy count for a prompt
+     * Increment copy count for a prompt.
      */
     fun incrementCopyCount(context: Context, promptId: String) {
-        val prompts = loadPrompts(context).toMutableList()
-        val index = prompts.indexOfFirst { it.id == promptId }
-        if (index != -1) {
-            val prompt = prompts[index]
-            prompts[index] = prompt.copy(copyCount = prompt.copyCount + 1)
-            savePrompts(context, prompts)
+        val box = AppDatabase.getInstance(context).promptBox
+        val existing = box.query(PromptEntity_.uuid.equal(promptId)).build().findFirst()
+        if (existing != null) {
+            existing.copyCount += 1
+            box.put(existing)
         }
     }
 
     /**
-     * Increment open count for a prompt
+     * Increment open count for a prompt.
      */
     fun incrementOpenCount(context: Context, promptId: String) {
-        val prompts = loadPrompts(context).toMutableList()
-        val index = prompts.indexOfFirst { it.id == promptId }
-        if (index != -1) {
-            val prompt = prompts[index]
-            prompts[index] = prompt.copy(openCount = prompt.openCount + 1)
-            savePrompts(context, prompts)
+        val box = AppDatabase.getInstance(context).promptBox
+        val existing = box.query(PromptEntity_.uuid.equal(promptId)).build().findFirst()
+        if (existing != null) {
+            existing.openCount += 1
+            box.put(existing)
         }
     }
 
     /**
-     * Get a single prompt by ID
+     * Get a single prompt by its UUID.
      */
     fun getPromptById(context: Context, promptId: String): Prompt? {
-        return loadPrompts(context).firstOrNull { it.id == promptId }
+        val box = AppDatabase.getInstance(context).promptBox
+        return box.query(PromptEntity_.uuid.equal(promptId))
+            .build()
+            .findFirst()
+            ?.toPrompt()
+    }
+
+    /**
+     * Reactive Flow for a single prompt by UUID.
+     */
+    fun observePromptById(context: Context, promptId: String): Flow<Prompt?> =
+        AppDatabase.getInstance(context).promptBox.query(PromptEntity_.uuid.equal(promptId))
+            .build()
+            .subscribe()
+            .toFlow()
+            .map { list -> list.firstOrNull()?.toPrompt() }
+
+    /**
+     * Toggle pin status for a prompt.
+     */
+    fun togglePin(context: Context, promptId: String): Boolean {
+        val box = AppDatabase.getInstance(context).promptBox
+        val existing = box.query(PromptEntity_.uuid.equal(promptId)).build().findFirst() ?: return false
+        existing.isPinned = !existing.isPinned
+        box.put(existing)
+        return existing.isPinned
     }
 }
