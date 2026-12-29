@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
+import io.github.neoruaa.glasmio.ui.GlasmioActivityIndicator as GlassActivityIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -125,25 +125,23 @@ fun PromptDetailScreen(
         BackHandler { viewModel.setFabMenuExpanded(false) }
     }
 
-    if (uiState.showDeleteDialog && prompt != null) {
-        PromptDeleteDialog(
-            promptTitle = prompt.title,
-            onConfirm = {
-                viewModel.deletePrompt {
-                    Toast.makeText(context, "Prompt deleted", Toast.LENGTH_SHORT).show()
-                    onBackClick()
-                }
-            },
-            onDismiss = { viewModel.setShowDeleteDialog(false) },
-        )
-    }
+    PromptDeleteDialog(
+        visible = uiState.showDeleteDialog && prompt != null,
+        promptTitle = prompt?.title ?: "",
+        onConfirm = {
+            viewModel.deletePrompt {
+                Toast.makeText(context, "Prompt deleted", Toast.LENGTH_SHORT).show()
+                onBackClick()
+            }
+        },
+        onDismiss = { viewModel.setShowDeleteDialog(false) },
+    )
 
-    if (uiState.showIngredientBottomSheet && prompt != null) {
-        IngredientBottomSheet(
-            ingredientImageFileName = prompt.ingredientImage,
-            onDismiss = { viewModel.setShowIngredientBottomSheet(false) },
-        )
-    }
+    IngredientBottomSheet(
+        visible = uiState.showIngredientBottomSheet && prompt != null,
+        ingredientImageFileName = prompt?.ingredientImage ?: "",
+        onDismiss = { viewModel.setShowIngredientBottomSheet(false) },
+    )
 
     val pagePadding = PaddingValues(
         start = IosPageHorizontalPadding,
@@ -203,7 +201,7 @@ fun PromptDetailScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        CircularProgressIndicator(color = colors.accent)
+                        GlassActivityIndicator(size = 24.dp)
                     }
                 } else if (prompt == null) {
                     Column(

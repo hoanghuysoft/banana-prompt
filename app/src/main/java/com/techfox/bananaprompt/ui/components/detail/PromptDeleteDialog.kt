@@ -1,29 +1,25 @@
 package com.techfox.bananaprompt.ui.components.detail
 
-import dev.liquiddroid.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import dev.liquiddroid.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import dev.liquiddroid.compose.GlassAlertButton
+import dev.liquiddroid.compose.GlassAlertRole
+import dev.liquiddroid.compose.LiquidAlert
 
 @Composable
 fun PromptDeleteDialog(
+    visible: Boolean,
     promptTitle: String,
     onConfirm: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    LiquidAlert(
+        visible = visible,
         onDismissRequest = onDismiss,
-        title = { Text("Delete Prompt?") },
-        text = { Text("Are you sure you want to delete '$promptTitle'? This action cannot be undone.") },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text("Delete")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
+        title = "Delete Prompt?",
+        message = "Are you sure you want to delete '$promptTitle'? This action cannot be undone.",
+        buttons = listOf(
+            GlassAlertButton("Cancel", onDismiss, GlassAlertRole.Cancel),
+            GlassAlertButton("Delete", onConfirm, GlassAlertRole.Destructive),
+        ),
     )
 }

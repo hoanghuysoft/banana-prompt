@@ -6,116 +6,158 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import dev.liquiddroid.compose.material3.AlertDialog
-import dev.liquiddroid.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import dev.liquiddroid.compose.material3.OutlinedTextField
-import dev.liquiddroid.compose.material3.Switch
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
-import dev.liquiddroid.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import coil3.compose.rememberAsyncImagePainter
+import dev.liquiddroid.compose.GlassButtonSize
+import dev.liquiddroid.compose.LiquidButton
+import dev.liquiddroid.compose.LiquidSheet
+import dev.liquiddroid.compose.LiquidSwitch
+import dev.liquiddroid.compose.LocalLiquidSheetContentPadding
+import dev.liquiddroid.compose.rememberLiquidSheetState
+import dev.liquiddroid.liquid.ButtonStyle
+import io.github.neoruaa.glasmio.core.IosTypography
+import io.github.neoruaa.glasmio.core.LocalGlassColors
+import io.github.neoruaa.glasmio.icons.SfIcon
+import io.github.neoruaa.glasmio.ui.GlasmioGroupedList as GlassGroupedList
+import io.github.neoruaa.glasmio.ui.GlasmioListRow as GlassListRow
+import io.github.neoruaa.glasmio.ui.GlasmioSheetToolbarButton as GlassSheetToolbarButton
+import io.github.neoruaa.glasmio.ui.GlasmioSheetTopToolbar as GlassSheetTopToolbar
+import io.github.neoruaa.glasmio.ui.GlasmioTextField as GlassTextField
 
 @Composable
 fun AddIngredientDialog(
+    visible: Boolean,
     onDismiss: () -> Unit,
-    onSave: (name: String, uri: Uri, useEncryption: Boolean) -> Unit
+    onSave: (name: String, uri: Uri, useEncryption: Boolean) -> Unit,
 ) {
-    var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
-    var ingredientName by remember { mutableStateOf("") }
-    var useEncryption by remember { mutableStateOf(false) }
+    var selectedImageUri by remember(visible) { mutableStateOf<Uri?>(null) }
+    var ingredientName by remember(visible) { mutableStateOf("") }
+    var useEncryption by remember(visible) { mutableStateOf(false) }
+    val colors = LocalGlassColors.current
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
-        onResult = { uri -> selectedImageUri = uri }
+        onResult = { uri -> selectedImageUri = uri },
     )
 
-    AlertDialog(
+    val sheetState = rememberLiquidSheetState(skipPartiallyExpanded = true, expandFittedForKeyboard = true)
+
+    LiquidSheet(
+        visible = visible,
         onDismissRequest = onDismiss,
-        title = { Text("Add Ingredient") },
-        text = {
-            Column {
-                OutlinedTextField(
+        title = "Add Ingredient",
+        sheetState = sheetState,
+        fitContent = true,
+        topBar = {
+            GlassSheetTopToolbar(
+                title = "Add Ingredient",
+                actions = {
+                    GlassSheetToolbarButton(onClick = onDismiss) {
+                        SfIcon("xmark", "Close")
+                    }
+                },
+            )
+        },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(LocalLiquidSheetContentPadding.current)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            GlassGroupedList {
+                GlassTextField(
                     value = ingredientName,
                     onValueChange = { ingredientName = it },
-                    label = { Text("Name (Optional)") },
-                    modifier = Modifier.fillMaxWidth()
+                    placeholder = "Name (Optional)",
+                    modifier = Modifier.semantics { contentDescription = "Ingredient name" },
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                GlassListRow(
+                    title = "Enable Encryption",
+                    subtitle = "Encrypted images are stored securely.",
+                    showTopSeparator = true,
+                    showDisclosure = false,
+                    trailing = {
+                        LiquidSwitch(
+                            checked = useEncryption,
+                            onCheckedChange = { useEncryption = it },
+                            modifier = Modifier.semantics { contentDescription = "Enable encryption" },
+                        )
+                    },
+                )
+            }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Enable Encryption")
-                    Spacer(modifier = Modifier.weight(1f))
-                    Switch(checked = useEncryption, onCheckedChange = { useEncryption = it })
+            if (selectedImageUri == null) {
+                LiquidButton(
+                    onClick = {
+                        photoPickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    style = ButtonStyle.Regular,
+                    size = GlassButtonSize.Large,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    SfIcon("photo", null, size = 18.dp)
+                    Text("Select Image", color = colors.content)
                 }
-                Text(
-                    text = "Encrypted images are stored securely.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                if (selectedImageUri == null) {
-                    Button(
-                        onClick = {
+            } else {
+                Image(
+                    painter = rememberAsyncImagePainter(model = selectedImageUri),
+                    contentDescription = "Selected ingredient image",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(180.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable {
                             photoPickerLauncher.launch(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                             )
                         },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Select Image")
-                    }
-                } else {
-                    Image(
-                        painter = rememberAsyncImagePainter(model = selectedImageUri),
-                        contentDescription = "Selected",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(150.dp)
-                            .clip(MaterialTheme.shapes.medium)
-                            .clickable {
-                                photoPickerLauncher.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                )
-                            },
-                        contentScale = ContentScale.Crop
-                    )
-                }
+                    contentScale = ContentScale.Crop,
+                )
             }
-        },
-        confirmButton = {
-            TextButton(
+
+            LiquidButton(
                 onClick = {
                     val uri = selectedImageUri
                     if (uri != null) {
                         onSave(ingredientName, uri, useEncryption)
                     }
                 },
-                enabled = selectedImageUri != null
+                enabled = selectedImageUri != null,
+                style = ButtonStyle.Prominent,
+                size = GlassButtonSize.Large,
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("Save")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(
+                    text = "Save",
+                    style = IosTypography.headline,
+                    color = if (selectedImageUri != null) Color.White else colors.secondaryContent,
+                )
             }
         }
-    )
+    }
 }

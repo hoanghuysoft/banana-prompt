@@ -188,43 +188,46 @@ fun IngredientScreen(
         }
     }
 
-    if (showAddDialog) {
-        AddIngredientDialog(
-            onDismiss = { showAddDialog = false },
-            onSave = { name, uri, useEncryption ->
-                viewModel.addIngredient(
-                    name = name,
-                    imageUri = uri,
-                    useEncryption = useEncryption,
-                    onSuccess = { showAddDialog = false },
-                    onError = { error ->
-                        Toast.makeText(context, error, Toast.LENGTH_SHORT).show()
-                    }
-                )
-            }
-        )
+    var lastSelectedIngredient by remember { mutableStateOf<Ingredient?>(null) }
+    if (selectedIngredient != null) {
+        lastSelectedIngredient = selectedIngredient
     }
 
-    selectedIngredient?.let { ingredient ->
-        IngredientDetailBottomSheet(
-            ingredient = ingredient,
-            onDismiss = { selectedIngredient = null },
-            onCopyClick = {
-                viewModel.copyToClipboard(
-                    ingredient = ingredient,
-                    onSuccess = {
-                        Toast.makeText(context, "Image copied to clipboard", Toast.LENGTH_SHORT).show()
-                    },
-                    onError = {
-                        Toast.makeText(context, "Copy failed", Toast.LENGTH_SHORT).show()
-                    }
-                )
-            },
-            onDeleteClick = {
-                viewModel.deleteIngredient(ingredient.id) {
-                    selectedIngredient = null
-                }
+    AddIngredientDialog(
+        visible = showAddDialog,
+        onDismiss = { showAddDialog = false },
+        onSave = { name, uri, useEncryption ->
+            viewModel.addIngredient(
+                name = name,
+                imageUri = uri,
+                useEncryption = useEncryption,
+                onSuccess = { showAddDialog = false },
+                onError = { error ->
+                    Toast.makeText(context, error, Toast.LENGTH_SHORT).show()
+                },
+            )
+        },
+    )
+
+    IngredientDetailBottomSheet(
+        visible = selectedIngredient != null,
+        ingredient = lastSelectedIngredient,
+        onDismiss = { selectedIngredient = null },
+        onCopyClick = { ingredient ->
+            viewModel.copyToClipboard(
+                ingredient = ingredient,
+                onSuccess = {
+                    Toast.makeText(context, "Image copied to clipboard", Toast.LENGTH_SHORT).show()
+                },
+                onError = {
+                    Toast.makeText(context, "Copy failed", Toast.LENGTH_SHORT).show()
+                },
+            )
+        },
+        onDeleteClick = { ingredient ->
+            viewModel.deleteIngredient(ingredient.id) {
+                selectedIngredient = null
             }
-        )
-    }
+        },
+    )
 }

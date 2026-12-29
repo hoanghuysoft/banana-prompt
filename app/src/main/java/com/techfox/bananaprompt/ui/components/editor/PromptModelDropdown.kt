@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -16,57 +15,52 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.techfox.bananaprompt.data.PromptModel
-import dev.liquiddroid.compose.material3.FilterChip
+import dev.liquiddroid.compose.GlassButtonSize
+import dev.liquiddroid.compose.LiquidButton
+import dev.liquiddroid.liquid.ButtonStyle
+import io.github.neoruaa.glasmio.core.LocalGlassColors
+import io.github.neoruaa.glasmio.preference.GlasmioPreferenceGroupTitle as GlassPreferenceGroupTitle
 
-/**
- * 1-tap horizontal pill selector for choosing the target [PromptModel].
- */
 @Composable
 fun PromptModelSelector(
     selectedModel: PromptModel,
     onModelSelected: (PromptModel) -> Unit,
     modifier: Modifier = Modifier,
-    models: List<PromptModel> = PromptModel.all
+    models: List<PromptModel> = PromptModel.all,
 ) {
+    val colors = LocalGlassColors.current
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(
-            text = "Model",
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        GlassPreferenceGroupTitle("Model")
 
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(
                 items = models,
-                key = { it.id }
+                key = { it.id },
             ) { model ->
                 val isSelected = model == selectedModel
-                FilterChip(
-                    selected = isSelected,
+                LiquidButton(
                     onClick = { onModelSelected(model) },
-                    leadingIcon = {
-                        Icon(
-                            painter = painterResource(id = model.iconRes),
-                            contentDescription = null,
-                            tint = Color.Unspecified,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    },
-                    label = {
-                        Text(
-                            text = model.displayName,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
-                        )
-                    }
-                )
+                    style = if (isSelected) ButtonStyle.Prominent else ButtonStyle.Regular,
+                    size = GlassButtonSize.Small,
+                ) {
+                    Icon(
+                        painter = painterResource(id = model.iconRes),
+                        contentDescription = null,
+                        tint = Color.Unspecified,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = model.displayName,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (isSelected) Color.White else colors.content,
+                    )
+                }
             }
         }
     }

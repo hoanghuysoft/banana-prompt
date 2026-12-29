@@ -1,10 +1,10 @@
 package com.techfox.bananaprompt.ui.components.home
 
-import dev.liquiddroid.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import dev.liquiddroid.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import com.techfox.bananaprompt.data.Prompt
+import dev.liquiddroid.compose.GlassAlertButton
+import dev.liquiddroid.compose.GlassAlertRole
+import dev.liquiddroid.compose.LiquidAlert
 
 @Composable
 fun PromptPinDialog(
@@ -12,38 +12,33 @@ fun PromptPinDialog(
     isPinned: Boolean,
     canPinMore: Boolean,
     onConfirm: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
-    if (prompt == null) return
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(if (isPinned) "Unpin Prompt?" else "Pin Prompt?")
-        },
-        text = {
-            if (isPinned) {
-                Text("Remove this prompt from featured section?")
-            } else if (!canPinMore) {
-                Text("You can only pin up to 10 prompts. Unpin another prompt first.")
-            } else {
-                Text("Pin this prompt to featured section?")
-            }
-        },
-        confirmButton = {
-            if (canPinMore || isPinned) {
-                TextButton(onClick = {
-                    onConfirm()
-                    onDismiss()
-                }) {
-                    Text(if (isPinned) "Unpin" else "Pin")
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
+    val message = when {
+        isPinned -> "Remove this prompt from featured section?"
+        !canPinMore -> "You can only pin up to 10 prompts. Unpin another prompt first."
+        else -> "Pin this prompt to featured section?"
+    }
+    val buttons = buildList {
+        add(GlassAlertButton("Cancel", onDismiss, GlassAlertRole.Cancel))
+        if (canPinMore || isPinned) {
+            add(
+                GlassAlertButton(
+                    if (isPinned) "Unpin" else "Pin",
+                    {
+                        onConfirm()
+                        onDismiss()
+                    },
+                )
+            )
         }
+    }
+
+    LiquidAlert(
+        visible = prompt != null,
+        onDismissRequest = onDismiss,
+        title = if (isPinned) "Unpin Prompt?" else "Pin Prompt?",
+        message = message,
+        buttons = buttons,
     )
 }

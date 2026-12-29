@@ -101,25 +101,23 @@ fun SettingsScreen(
         }
     )
 
-    if (uiState.showZipImportConfirmDialog) {
-        RestoreBackupConfirmDialog(
-            onConfirm = { viewModel.confirmZipImport() },
-            onDismiss = { viewModel.dismissImportDialog() }
-        )
-    }
+    RestoreBackupConfirmDialog(
+        visible = uiState.showZipImportConfirmDialog,
+        onConfirm = { viewModel.confirmZipImport() },
+        onDismiss = { viewModel.dismissImportDialog() },
+    )
 
-    if (showGeminiSheet) {
-        GeminiSettingsBottomSheet(
-            initialApiKey = uiState.geminiApiKey,
-            initialModelName = uiState.geminiModelName,
-            availableModels = uiState.availableModels,
-            isFetchingModels = uiState.isFetchingModels,
-            modelFetchError = uiState.modelFetchError,
-            onFetchModels = { key -> viewModel.fetchAvailableModels(key) },
-            onSave = { key, model -> viewModel.saveGeminiSettings(key, model) },
-            onDismiss = { showGeminiSheet = false }
-        )
-    }
+    GeminiSettingsBottomSheet(
+        visible = showGeminiSheet,
+        initialApiKey = uiState.geminiApiKey,
+        initialModelName = uiState.geminiModelName,
+        availableModels = uiState.availableModels,
+        isFetchingModels = uiState.isFetchingModels,
+        modelFetchError = uiState.modelFetchError,
+        onFetchModels = { key -> viewModel.fetchAvailableModels(key) },
+        onSave = { key, model -> viewModel.saveGeminiSettings(key, model) },
+        onDismiss = { showGeminiSheet = false },
+    )
 
     val appInfo = remember {
         try {
