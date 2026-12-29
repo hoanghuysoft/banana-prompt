@@ -37,7 +37,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.techfox.bananaprompt.ui.components.settings.GeminiSettingsBottomSheet
+import com.techfox.bananaprompt.data.ai.OpenAiCompatibleClient
+import com.techfox.bananaprompt.ui.components.settings.AiProviderSettingsBottomSheet
 import com.techfox.bananaprompt.ui.components.settings.RestoreBackupConfirmDialog
 import com.techfox.bananaprompt.ui.viewmodel.SettingsViewModel
 import dev.liquiddroid.compose.LiquidSegments
@@ -71,7 +72,7 @@ fun SettingsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val colors = LocalGlassColors.current
-    var showGeminiSheet by remember { mutableStateOf(false) }
+    var showAiProviderSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.toastEvent.collect { message ->
@@ -103,16 +104,27 @@ fun SettingsScreen(
         onDismiss = { viewModel.dismissImportDialog() },
     )
 
-    GeminiSettingsBottomSheet(
-        visible = showGeminiSheet,
-        initialApiKey = uiState.geminiApiKey,
-        initialModelName = uiState.geminiModelName,
+    AiProviderSettingsBottomSheet(
+        visible = showAiProviderSheet,
+        initialBaseUrl = uiState.aiBaseUrl,
+        initialApiKey = uiState.aiApiKey,
+        initialModelName = uiState.aiModelName,
         availableModels = uiState.availableModels,
         isFetchingModels = uiState.isFetchingModels,
         modelFetchError = uiState.modelFetchError,
-        onFetchModels = { key -> viewModel.fetchAvailableModels(key) },
-        onSave = { key, model -> viewModel.saveGeminiSettings(key, model) },
-        onDismiss = { showGeminiSheet = false },
+        isTestingConnection = uiState.isTestingConnection,
+        connectionTestError = uiState.connectionTestError,
+        connectionTestSuccess = uiState.connectionTestSuccess,
+        onFetchModels = { url, key -> viewModel.fetchAvailableModels(url, key) },
+        onTestAndSave = { url, key, model ->
+            viewModel.testAndSaveAiSettings(url, key, model) {
+                showAiProviderSheet = false
+            }
+        },
+        onDismiss = {
+            showAiProviderSheet = false
+            viewModel.clearAiFeedback()
+        },
     )
 
     val appInfo = remember {
@@ -219,15 +231,15 @@ fun SettingsScreen(
                             GlassPreferenceGroupTitle("AI")
                             GlassGroupedList {
                                 GlassListRow(
-                                    title = "Gemini AI",
-                                    subtitle = if (uiState.geminiApiKey.isNotBlank()) {
-                                        "${uiState.geminiModelName} · Key set"
+                                    title = "AI Provider",
+                                    subtitle = if (uiState.aiBaseUrl.isNotBlank() && uiState.aiModelName.isNotBlank()) {
+                                        "${OpenAiCompatibleClient.displayHost(uiState.aiBaseUrl)} · ${uiState.aiModelName}"
                                     } else {
-                                        "Configure API key and model"
+                                        "Configure OpenAI-compatible endpoint"
                                     },
                                     systemName = "sparkles",
                                     showTopSeparator = false,
-                                    onClick = { showGeminiSheet = true },
+                                    onClick = { showAiProviderSheet = true },
                                 )
                             }
                         }

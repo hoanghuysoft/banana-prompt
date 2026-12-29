@@ -23,11 +23,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import com.techfox.bananaprompt.ui.viewmodel.GeminiModelOption
+import com.techfox.bananaprompt.data.ai.AiModelOption
+import com.techfox.bananaprompt.data.ai.DEFAULT_AI_BASE_URL
+import com.techfox.bananaprompt.data.ai.DEFAULT_AI_MODEL_NAME
 import dev.liquiddroid.compose.GlassButtonSize
 import dev.liquiddroid.compose.LiquidButton
 import dev.liquiddroid.compose.LiquidIconButton
@@ -47,27 +50,32 @@ import io.github.neoruaa.glasmio.ui.GlasmioSheetTopToolbar as GlassSheetTopToolb
 import io.github.neoruaa.glasmio.ui.GlasmioTextField as GlassTextField
 
 @Composable
-fun GeminiSettingsBottomSheet(
+fun AiProviderSettingsBottomSheet(
     visible: Boolean,
+    initialBaseUrl: String,
     initialApiKey: String,
     initialModelName: String,
-    availableModels: List<GeminiModelOption>,
+    availableModels: List<AiModelOption>,
     isFetchingModels: Boolean,
     modelFetchError: String?,
-    onFetchModels: (String) -> Unit,
-    onSave: (String, String) -> Unit,
+    isTestingConnection: Boolean,
+    connectionTestError: String?,
+    connectionTestSuccess: String?,
+    onFetchModels: (String, String) -> Unit,
+    onTestAndSave: (String, String, String) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalGlassColors.current
+    var baseUrl by remember(visible, initialBaseUrl) { mutableStateOf(initialBaseUrl) }
     var apiKey by remember(visible, initialApiKey) { mutableStateOf(initialApiKey) }
     var showApiKey by remember { mutableStateOf(false) }
     var draftModelName by remember(visible, initialModelName) { mutableStateOf(initialModelName) }
     var modelFilter by remember(visible) { mutableStateOf("") }
 
     LaunchedEffect(visible) {
-        if (visible && initialApiKey.isNotBlank() && availableModels.isEmpty() && !isFetchingModels) {
-            onFetchModels(initialApiKey)
+        if (visible && initialBaseUrl.isNotBlank() && initialApiKey.isNotBlank() && availableModels.isEmpty() && !isFetchingModels) {
+            onFetchModels(initialBaseUrl, initialApiKey)
         }
     }
 
@@ -75,7 +83,9 @@ fun GeminiSettingsBottomSheet(
         val q = modelFilter.trim()
         if (q.isEmpty()) availableModels
         else availableModels.filter {
-            it.id.contains(q, ignoreCase = true) || it.displayName.contains(q, ignoreCase = true)
+            it.id.contains(q, ignoreCase = true) ||
+                it.displayName.contains(q, ignoreCase = true) ||
+                it.description.contains(q, ignoreCase = true)
         }
     }
 
@@ -85,12 +95,12 @@ fun GeminiSettingsBottomSheet(
         visible = visible,
         onDismissRequest = onDismiss,
         modifier = modifier,
-        title = "Gemini AI",
+        title = "AI Provider",
         sheetState = sheetState,
         fitContent = false,
         topBar = {
             GlassSheetTopToolbar(
-                title = "Gemini AI",
+                title = "AI Provider",
                 actions = {
                     GlassSheetToolbarButton(onClick = onDismiss) {
                         SfIcon("xmark", "Close")
@@ -108,12 +118,31 @@ fun GeminiSettingsBottomSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                GlassPreferenceGroupTitle("Endpoint")
+                GlassGroupedList {
+                    GlassTextField(
+                        value = baseUrl,
+                        onValueChange = { baseUrl = it },
+                        placeholder = DEFAULT_AI_BASE_URL,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                        modifier = Modifier.semantics { contentDescription = "OpenAI-compatible base URL" },
+                    )
+                }
+                Text(
+                    text = "OpenAI-compatible base URL (e.g. api.openai.com/v1, openrouter.ai/api/v1, api.groq.com/openai/v1).",
+                    style = IosTypography.footnote,
+                    color = colors.secondaryContent,
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 GlassPreferenceGroupTitle("API Key")
                 GlassGroupedList {
                     GlassTextField(
                         value = apiKey,
                         onValueChange = { apiKey = it },
-                        placeholder = "Enter your Gemini API key",
+                        placeholder = "Optional for local servers",
                         visualTransformation = if (showApiKey) VisualTransformation.None else PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         trailing = {
@@ -122,17 +151,17 @@ fun GeminiSettingsBottomSheet(
                                 size = 30.dp,
                             ) {
                                 SfIcon(
-                                    if (showApiKey) "eye.slash" else "eye",
+                                    if (showApiKey) "lock" else "eye",
                                     if (showApiKey) "Hide API key" else "Show API key",
                                     size = 16.dp,
                                 )
                             }
                         },
-                        modifier = Modifier.semantics { contentDescription = "Gemini API key" },
+                        modifier = Modifier.semantics { contentDescription = "API key" },
                     )
                 }
                 Text(
-                    text = "Your API key is stored locally on this device.",
+                    text = "Stored locally on this device. Leave blank if your endpoint does not require authentication.",
                     style = IosTypography.footnote,
                     color = colors.secondaryContent,
                     modifier = Modifier.padding(horizontal = 12.dp),
@@ -148,7 +177,7 @@ fun GeminiSettingsBottomSheet(
                     Text(
                         text = "MODEL",
                         style = IosTypography.footnote,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                        fontWeight = FontWeight.Medium,
                         color = colors.secondaryContent,
                         maxLines = 1,
                         modifier = Modifier
@@ -156,8 +185,8 @@ fun GeminiSettingsBottomSheet(
                             .padding(start = 16.dp),
                     )
                     LiquidButton(
-                        onClick = { onFetchModels(apiKey) },
-                        enabled = apiKey.isNotBlank() && !isFetchingModels,
+                        onClick = { onFetchModels(baseUrl, apiKey) },
+                        enabled = baseUrl.isNotBlank() && !isFetchingModels && !isTestingConnection,
                         size = GlassButtonSize.Small,
                     ) {
                         if (isFetchingModels) {
@@ -175,8 +204,8 @@ fun GeminiSettingsBottomSheet(
                     GlassTextField(
                         value = draftModelName,
                         onValueChange = { draftModelName = it },
-                        placeholder = "gemini-2.5-flash",
-                        modifier = Modifier.semantics { contentDescription = "Gemini model ID" },
+                        placeholder = DEFAULT_AI_MODEL_NAME,
+                        modifier = Modifier.semantics { contentDescription = "Model ID" },
                     )
                 }
 
@@ -211,9 +240,14 @@ fun GeminiSettingsBottomSheet(
                         } else {
                             filteredModels.forEachIndexed { index, model ->
                                 val isSelected = model.id == draftModelName.trim()
+                                val rowSubtitle = if (model.displayName != model.id) {
+                                    model.id
+                                } else {
+                                    model.description.takeIf { it.isNotBlank() } ?: model.id
+                                }
                                 GlassListRow(
                                     title = model.displayName,
-                                    subtitle = model.id,
+                                    subtitle = rowSubtitle,
                                     showTopSeparator = index > 0,
                                     showDisclosure = false,
                                     onClick = { draftModelName = model.id },
@@ -229,17 +263,37 @@ fun GeminiSettingsBottomSheet(
                 }
             }
 
+            if (connectionTestError != null) {
+                Text(
+                    text = connectionTestError,
+                    style = IosTypography.footnote,
+                    color = colors.destructive,
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
+            } else if (connectionTestSuccess != null) {
+                Text(
+                    text = connectionTestSuccess,
+                    style = IosTypography.footnote,
+                    color = colors.accent,
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
+            }
+
             LiquidButton(
-                onClick = {
-                    onSave(apiKey, draftModelName)
-                    onDismiss()
-                },
+                onClick = { onTestAndSave(baseUrl, apiKey, draftModelName) },
                 style = ButtonStyle.Prominent,
                 size = GlassButtonSize.Large,
+                enabled = baseUrl.isNotBlank() && draftModelName.isNotBlank() && !isTestingConnection,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                SfIcon("checkmark", null, tint = Color.White, size = 17.dp)
-                Text("Save", color = Color.White)
+                if (isTestingConnection) {
+                    GlassActivityIndicator(size = 18.dp, color = Color.White)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Testing...", color = Color.White)
+                } else {
+                    SfIcon("checkmark", null, tint = Color.White, size = 17.dp)
+                    Text("Test & Save", color = Color.White)
+                }
             }
         }
     }

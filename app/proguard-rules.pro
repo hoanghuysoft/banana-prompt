@@ -40,6 +40,3 @@
 -keepclasseswithmembers class com.techfox.bananaprompt.navigation.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
-
-# Google Auth Library optional logger
--dontwarn org.slf4j.**

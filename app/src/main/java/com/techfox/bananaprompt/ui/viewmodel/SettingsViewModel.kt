@@ -3,16 +3,17 @@ package com.techfox.bananaprompt.ui.viewmodel
 import android.app.Application
 import android.content.Context
 import android.net.Uri
-import androidx.compose.runtime.Immutable
 import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.google.genai.Client
-import com.google.genai.types.ListModelsConfig
 import com.techfox.bananaprompt.data.Ingredient
 import com.techfox.bananaprompt.data.IngredientRepository
 import com.techfox.bananaprompt.data.Prompt
 import com.techfox.bananaprompt.data.PromptRepository
+import com.techfox.bananaprompt.data.ai.AiModelOption
+import com.techfox.bananaprompt.data.ai.DEFAULT_AI_BASE_URL
+import com.techfox.bananaprompt.data.ai.DEFAULT_AI_MODEL_NAME
+import com.techfox.bananaprompt.data.ai.OpenAiCompatibleClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,23 +32,21 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
-private const val PREFS_NAME = "BananaPromptPrefs"
-private const val KEY_GEMINI_API_KEY = "gemini_api_key"
-private const val KEY_GEMINI_MODEL_NAME = "gemini_model_name"
-
-@Immutable
-data class GeminiModelOption(
-    val id: String,
-    val displayName: String,
-    val description: String = ""
-)
+internal const val AI_PREFS_NAME = "BananaPromptPrefs"
+internal const val KEY_AI_BASE_URL = "ai_base_url"
+internal const val KEY_AI_API_KEY = "ai_api_key"
+internal const val KEY_AI_MODEL_NAME = "ai_model_name"
 
 data class SettingsUiState(
-    val geminiApiKey: String = "",
-    val geminiModelName: String = "gemini-1.5-flash",
-    val availableModels: List<GeminiModelOption> = emptyList(),
+    val aiBaseUrl: String = DEFAULT_AI_BASE_URL,
+    val aiApiKey: String = "",
+    val aiModelName: String = DEFAULT_AI_MODEL_NAME,
+    val availableModels: List<AiModelOption> = emptyList(),
     val isFetchingModels: Boolean = false,
     val modelFetchError: String? = null,
+    val isTestingConnection: Boolean = false,
+    val connectionTestError: String? = null,
+    val connectionTestSuccess: String? = null,
     val isExporting: Boolean = false,
     val isImporting: Boolean = false,
     val showZipImportConfirmDialog: Boolean = false,
@@ -63,107 +62,145 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     val toastEvent: SharedFlow<String> = _toastEvent.asSharedFlow()
 
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
-    private val sharedPreferences = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val sharedPreferences = application.getSharedPreferences(AI_PREFS_NAME, Context.MODE_PRIVATE)
 
     init {
         loadSettings()
     }
 
     fun loadSettings() {
-        val apiKey = sharedPreferences.getString(KEY_GEMINI_API_KEY, "") ?: ""
-        val modelName = sharedPreferences.getString(KEY_GEMINI_MODEL_NAME, "gemini-1.5-flash") ?: "gemini-1.5-flash"
+        val baseUrl = sharedPreferences.getString(KEY_AI_BASE_URL, DEFAULT_AI_BASE_URL)
+            ?.takeIf { it.isNotBlank() } ?: DEFAULT_AI_BASE_URL
+        val apiKey = sharedPreferences.getString(KEY_AI_API_KEY, "") ?: ""
+        val modelName = sharedPreferences.getString(KEY_AI_MODEL_NAME, DEFAULT_AI_MODEL_NAME)
+            ?.takeIf { it.isNotBlank() } ?: DEFAULT_AI_MODEL_NAME
         _uiState.update {
             it.copy(
-                geminiApiKey = apiKey,
-                geminiModelName = modelName
+                aiBaseUrl = baseUrl,
+                aiApiKey = apiKey,
+                aiModelName = modelName
             )
         }
     }
 
-    fun setGeminiApiKey(key: String) {
-        sharedPreferences.edit { putString(KEY_GEMINI_API_KEY, key) }
-        _uiState.update { it.copy(geminiApiKey = key) }
-    }
-
-    fun setGeminiModelName(modelName: String) {
-        sharedPreferences.edit { putString(KEY_GEMINI_MODEL_NAME, modelName) }
-        _uiState.update { it.copy(geminiModelName = modelName) }
-    }
-
-    fun saveGeminiSettings(apiKey: String, modelName: String) {
-        val cleanedKey = apiKey.trim()
-        val cleanedModel = modelName.trim().ifBlank { "gemini-1.5-flash" }
-        sharedPreferences.edit {
-            putString(KEY_GEMINI_API_KEY, cleanedKey)
-            putString(KEY_GEMINI_MODEL_NAME, cleanedModel)
-        }
+    fun clearAiFeedback() {
         _uiState.update {
             it.copy(
-                geminiApiKey = cleanedKey,
-                geminiModelName = cleanedModel
+                modelFetchError = null,
+                connectionTestError = null,
+                connectionTestSuccess = null,
             )
-        }
-        viewModelScope.launch {
-            _toastEvent.emit("Gemini settings saved")
         }
     }
 
-    fun fetchAvailableModels(apiKeyOverride: String? = null) {
-        val key = (apiKeyOverride ?: _uiState.value.geminiApiKey).trim()
-        if (key.isBlank()) {
+    fun fetchAvailableModels(baseUrl: String, apiKey: String) {
+        val rawUrl = baseUrl.trim()
+        if (rawUrl.isBlank()) {
             _uiState.update {
-                it.copy(modelFetchError = "Enter an API key first to fetch models.")
+                it.copy(modelFetchError = "Enter a Base URL first to fetch models.")
             }
             return
         }
 
-        _uiState.update { it.copy(isFetchingModels = true, modelFetchError = null) }
+        _uiState.update {
+            it.copy(
+                isFetchingModels = true,
+                modelFetchError = null,
+                connectionTestError = null,
+            )
+        }
         viewModelScope.launch(Dispatchers.IO) {
-            var client: Client? = null
             try {
-                client = Client.builder().apiKey(key).build()
-                val pager = client.models.list(ListModelsConfig.builder().pageSize(100).build())
-                val options = mutableListOf<GeminiModelOption>()
-                for (model in pager) {
-                    val id = model.name().orElse("").removePrefix("models/").trim()
-                    val actions = model.supportedActions().orElse(emptyList())
-                    if (id.isNotBlank() && (actions.isEmpty() || actions.any { it.equals("generateContent", ignoreCase = true) })) {
-                        val displayName = model.displayName().orElse(id).ifBlank { id }
-                        val description = model.description().orElse("")
-                        options.add(
-                            GeminiModelOption(
-                                id = id,
-                                displayName = displayName,
-                                description = description
-                            )
-                        )
-                    }
-                }
-                val sorted = options
-                    .distinctBy { it.id }
-                    .sortedWith(
-                        compareByDescending<GeminiModelOption> { it.id.startsWith("gemini", ignoreCase = true) }
-                            .thenByDescending { it.id }
-                    )
-
+                val models = OpenAiCompatibleClient.fetchModels(rawUrl, apiKey)
                 _uiState.update {
                     it.copy(
-                        availableModels = sorted,
+                        availableModels = models,
                         isFetchingModels = false,
-                        modelFetchError = if (sorted.isEmpty()) "No compatible models found." else null
+                        modelFetchError = if (models.isEmpty()) "Endpoint returned no models." else null,
                     )
                 }
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
                         isFetchingModels = false,
-                        modelFetchError = e.localizedMessage ?: "Failed to fetch models"
+                        modelFetchError = e.message ?: "Failed to fetch models",
                     )
                 }
-            } finally {
-                try {
-                    client?.close()
-                } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun testAndSaveAiSettings(
+        baseUrl: String,
+        apiKey: String,
+        modelName: String,
+        onSuccess: () -> Unit,
+    ) {
+        val cleanedKey = apiKey.trim()
+        val cleanedModel = modelName.trim()
+        val normalizedUrl = try {
+            OpenAiCompatibleClient.normalizeBaseUrl(baseUrl)
+        } catch (e: Exception) {
+            _uiState.update {
+                it.copy(
+                    connectionTestError = e.message ?: "Invalid Base URL.",
+                    connectionTestSuccess = null,
+                )
+            }
+            return
+        }
+
+        if (cleanedModel.isBlank()) {
+            _uiState.update {
+                it.copy(
+                    connectionTestError = "Enter or select a model ID first.",
+                    connectionTestSuccess = null,
+                )
+            }
+            return
+        }
+
+        _uiState.update {
+            it.copy(
+                isTestingConnection = true,
+                connectionTestError = null,
+                connectionTestSuccess = null,
+            )
+        }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val reply = OpenAiCompatibleClient.testConnection(
+                    baseUrl = normalizedUrl,
+                    apiKey = cleanedKey,
+                    modelName = cleanedModel,
+                )
+                sharedPreferences.edit {
+                    putString(KEY_AI_BASE_URL, normalizedUrl)
+                    putString(KEY_AI_API_KEY, cleanedKey)
+                    putString(KEY_AI_MODEL_NAME, cleanedModel)
+                }
+                _uiState.update {
+                    it.copy(
+                        aiBaseUrl = normalizedUrl,
+                        aiApiKey = cleanedKey,
+                        aiModelName = cleanedModel,
+                        isTestingConnection = false,
+                        connectionTestError = null,
+                        connectionTestSuccess = "Connected: ${reply.take(40)}",
+                    )
+                }
+                _toastEvent.emit("AI provider verified and saved")
+                withContext(Dispatchers.Main) {
+                    onSuccess()
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isTestingConnection = false,
+                        connectionTestError = e.message ?: "Connection test failed.",
+                        connectionTestSuccess = null,
+                    )
                 }
             }
         }

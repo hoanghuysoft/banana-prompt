@@ -7,11 +7,13 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.google.genai.Client
-import com.google.genai.types.GenerateContentResponse
 import com.techfox.bananaprompt.data.Prompt
 import com.techfox.bananaprompt.data.PromptModel
 import com.techfox.bananaprompt.data.PromptRepository
+import com.techfox.bananaprompt.data.ai.AiProviderConfig
+import com.techfox.bananaprompt.data.ai.DEFAULT_AI_BASE_URL
+import com.techfox.bananaprompt.data.ai.DEFAULT_AI_MODEL_NAME
+import com.techfox.bananaprompt.data.ai.OpenAiCompatibleClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,10 +31,6 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.time.LocalDateTime
 import java.util.UUID
-
-private const val PREFS_NAME = "BananaPromptPrefs"
-private const val KEY_GEMINI_API_KEY = "gemini_api_key"
-private const val KEY_GEMINI_MODEL_NAME = "gemini_model_name"
 
 data class AddPromptUiState(
     val isEditMode: Boolean = false,
@@ -203,35 +201,43 @@ class AddPromptViewModel(application: Application) : AndroidViewModel(applicatio
 
         viewModelScope.launch {
             val context = getApplication<Application>()
-            val sharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            val apiKey = sharedPreferences.getString(KEY_GEMINI_API_KEY, "") ?: ""
-            val modelName = sharedPreferences.getString(KEY_GEMINI_MODEL_NAME, "gemini-1.5-flash") ?: "gemini-1.5-flash"
+            val sharedPreferences = context.getSharedPreferences(AI_PREFS_NAME, Context.MODE_PRIVATE)
+            val baseUrl = sharedPreferences.getString(KEY_AI_BASE_URL, DEFAULT_AI_BASE_URL)
+                ?.trim().orEmpty()
+            val apiKey = sharedPreferences.getString(KEY_AI_API_KEY, "")?.trim().orEmpty()
+            val modelName = sharedPreferences.getString(KEY_AI_MODEL_NAME, DEFAULT_AI_MODEL_NAME)
+                ?.trim().orEmpty()
 
-            if (apiKey.isBlank()) {
-                _toastEvent.emit("Gemini API Key not set in Settings.")
+            if (baseUrl.isBlank() || modelName.isBlank()) {
+                _toastEvent.emit("Configure AI Provider in Settings.")
                 return@launch
             }
 
             _uiState.update { it.copy(isGeneratingTitle = true) }
             try {
-                val client = Client.builder().apiKey(apiKey).build()
                 val instruction = """
 Act as an expert "Prompt Namer" for AI art. Your task is to distill the essence of the following detailed prompt into a concise and memorable title.
 **Guidelines:** Length: 3 to 7 words. Capture the main subject, mood, and artistic style. Output ONLY the title itself. No introductions, explanations, quotes, or special characters.
 **Prompt to title:** "$promptText"
 """.trimIndent()
-                val response: GenerateContentResponse = withContext(Dispatchers.IO) {
-                    client.models.generateContent(modelName, instruction, null)
-                }
-                val generatedText = response.text()
-                if (!generatedText.isNullOrBlank()) {
-                    _uiState.update { it.copy(title = generatedText.trim()) }
+                val generatedText = withContext(Dispatchers.IO) {
+                    OpenAiCompatibleClient.generateChatCompletion(
+                        config = AiProviderConfig(
+                            baseUrl = baseUrl,
+                            apiKey = apiKey,
+                            modelName = modelName,
+                        ),
+                        prompt = instruction,
+                    )
+                }.trim().trim('"', '\'', '`')
+                if (generatedText.isNotBlank()) {
+                    _uiState.update { it.copy(title = generatedText, titleTouched = true) }
                     _toastEvent.emit("Banana name generated!")
                 } else {
-                    _toastEvent.emit("Gemini couldn't generate a name. Try different banana.")
+                    _toastEvent.emit("AI couldn't generate a name. Try a different prompt.")
                 }
             } catch (e: Exception) {
-                _toastEvent.emit("Error generating name: ${e.localizedMessage}")
+                _toastEvent.emit("Error generating name: ${e.message ?: "Unknown error"}")
             } finally {
                 _uiState.update { it.copy(isGeneratingTitle = false) }
             }

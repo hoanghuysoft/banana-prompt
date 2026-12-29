@@ -276,6 +276,7 @@ private fun BananaPromptGalleryShell(
 
     val detailHeaders = remember { mutableStateOf<Map<String, DetailHeaderUi>>(emptyMap()) }
     val editorBackHandler = remember { mutableStateOf<(() -> Unit)?>(null) }
+    val editorSaveAction = remember { mutableStateOf<com.techfox.bananaprompt.ui.screens.EditorSaveAction?>(null) }
     var fullScreenImage by remember { mutableStateOf<FullScreenImagePayload?>(null) }
 
     val density = LocalDensity.current
@@ -556,6 +557,7 @@ private fun BananaPromptGalleryShell(
                                         detailHeaderScroll = detailHeaderScroll,
                                         editorHeaderScroll = editorHeaderScroll,
                                         detailUi = if (page is AppPage.PromptDetail) detailHeaders.value[page.promptId] else null,
+                                        editorSaveAction = editorSaveAction.value,
                                         dark = dark,
                                         pop = if (page !in AppRootTabs && page != AppPage.Search) {
                                             val base = popAction(page)
@@ -687,6 +689,9 @@ private fun BananaPromptGalleryShell(
                                                     onRegisterBackHandler = { handler ->
                                                         editorBackHandler.value = handler
                                                     },
+                                                    onRegisterSaveAction = { action ->
+                                                        editorSaveAction.value = action
+                                                    },
                                                     onNavigateBack = back,
                                                 )
                                                 is AppPage.EditPrompt -> AddPromptScreen(
@@ -697,6 +702,9 @@ private fun BananaPromptGalleryShell(
                                                     dialogsBackdrop = dialogs,
                                                     onRegisterBackHandler = { handler ->
                                                         editorBackHandler.value = handler
+                                                    },
+                                                    onRegisterSaveAction = { action ->
+                                                        editorSaveAction.value = action
                                                     },
                                                     onNavigateBack = back,
                                                 )
@@ -844,6 +852,7 @@ private fun buildHeaderSpec(
     detailHeaderScroll: GlassHeaderScrollState,
     editorHeaderScroll: GlassHeaderScrollState,
     detailUi: DetailHeaderUi?,
+    editorSaveAction: com.techfox.bananaprompt.ui.screens.EditorSaveAction?,
     dark: Boolean,
     pop: GlassHeaderAction?,
     onAddPrompt: () -> Unit,
@@ -930,13 +939,47 @@ private fun buildHeaderSpec(
             title = "New Prompt",
             scrollState = editorHeaderScroll,
             leading = leadingGroups,
-            trailing = emptyList(),
+            trailing = editorSaveAction?.let { save ->
+                listOf(
+                    GlassHeaderGroup(
+                        "end",
+                        listOf(
+                            GlassHeaderAction(
+                                key = "save_prompt",
+                                visualKey = save.enabled to save.isSaving,
+                                contentDescription = "Save prompt",
+                                onClick = save.onSave,
+                                enabled = save.enabled,
+                            ) {
+                                SfIcon("checkmark", null, size = 18.dp)
+                            }
+                        )
+                    )
+                )
+            } ?: emptyList(),
         )
         is AppPage.EditPrompt -> GlassHeaderSpec(
             title = "Edit Prompt",
             scrollState = editorHeaderScroll,
             leading = leadingGroups,
-            trailing = emptyList(),
+            trailing = editorSaveAction?.let { save ->
+                listOf(
+                    GlassHeaderGroup(
+                        "end",
+                        listOf(
+                            GlassHeaderAction(
+                                key = "save_prompt",
+                                visualKey = save.enabled to save.isSaving,
+                                contentDescription = "Save changes",
+                                onClick = save.onSave,
+                                enabled = save.enabled,
+                            ) {
+                                SfIcon("checkmark", null, size = 18.dp)
+                            }
+                        )
+                    )
+                )
+            } ?: emptyList(),
         )
         AppPage.Search -> GlassHeaderSpec(
             title = "Search",

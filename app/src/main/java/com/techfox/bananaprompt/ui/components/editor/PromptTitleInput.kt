@@ -69,7 +69,7 @@ fun PromptTitleInput(
                     Spacer(Modifier.width(4.dp))
                     Text("Naming...")
                 } else {
-                    SfIcon("sparkles", "Generate title with Gemini", size = 14.dp)
+                    SfIcon("sparkles", "Generate title with AI", size = 14.dp)
                     Text("Auto-name")
                 }
             }
