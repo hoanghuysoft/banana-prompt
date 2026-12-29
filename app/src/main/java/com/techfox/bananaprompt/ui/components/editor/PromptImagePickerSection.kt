@@ -186,7 +186,7 @@ private fun MediaSlotCard(
                     contentAlignment = Alignment.Center,
                 ) {
                     SfIcon(
-                        name = emptySymbolName,
+                        systemName = emptySymbolName,
                         contentDescription = null,
                         tint = colors.accent,
                         size = 20.dp

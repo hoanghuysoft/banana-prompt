@@ -46,7 +46,9 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -71,7 +73,7 @@ import io.github.neoruaa.glasmio.glass.render.Backdrop
 import io.github.neoruaa.glasmio.icons.SfIcon
 import io.github.neoruaa.glasmio.scaffold.GlasmioPageBody as GlassPageBody
 import io.github.neoruaa.glasmio.ui.GlasmioActivityIndicator as GlassActivityIndicator
-import io.github.neoruaa.glasmio.ui.GlasmioEditableTextField as GlassEditableTextField
+import io.github.neoruaa.glasmio.ui.GlasmioEditableText as GlassEditableText
 import io.github.neoruaa.glasmio.ui.GlasmioGroupedList as GlassGroupedList
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -338,9 +340,31 @@ fun AddPromptScreen(
                             }
 
                             GlassGroupedList {
-                                GlassEditableTextField(
-                                    value = uiState.promptText,
-                                    onValueChange = { viewModel.setPromptText(it) },
+                                var promptFieldValue by remember {
+                                    mutableStateOf(
+                                        TextFieldValue(
+                                            text = uiState.promptText,
+                                            selection = TextRange(uiState.promptText.length),
+                                        )
+                                    )
+                                }
+                                LaunchedEffect(uiState.promptText) {
+                                    if (promptFieldValue.text != uiState.promptText) {
+                                        val len = uiState.promptText.length
+                                        promptFieldValue = TextFieldValue(
+                                            text = uiState.promptText,
+                                            selection = TextRange(len),
+                                        )
+                                    }
+                                }
+                                GlassEditableText(
+                                    value = promptFieldValue,
+                                    onValueChange = { next ->
+                                        promptFieldValue = next
+                                        if (next.text != uiState.promptText) {
+                                            viewModel.setPromptText(next.text)
+                                        }
+                                    },
                                     singleLine = false,
                                     textStyle = IosTypography.body.copy(color = colors.content),
                                     cursorBrush = SolidColor(colors.accent),
@@ -350,7 +374,7 @@ fun AddPromptScreen(
                                         .padding(16.dp),
                                     decorationBox = { innerTextField ->
                                         Box(Modifier.fillMaxWidth()) {
-                                            if (uiState.promptText.isEmpty()) {
+                                            if (promptFieldValue.text.isEmpty()) {
                                                 Text(
                                                     text = "Paste or write your AI prompt here...",
                                                     style = IosTypography.body,

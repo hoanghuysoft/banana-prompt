@@ -87,7 +87,7 @@ fun PromptDetailFabMenu(
             }
         ) {
             SfIcon(
-                name = if (expanded) "xmark" else "pencil",
+                systemName = if (expanded) "xmark" else "pencil",
                 contentDescription = if (expanded) "Close menu" else "Open menu",
                 tint = Color.White,
                 size = 20.dp

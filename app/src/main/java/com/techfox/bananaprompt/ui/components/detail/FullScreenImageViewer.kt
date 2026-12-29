@@ -190,7 +190,7 @@ fun FullScreenImageViewer(
                 size = 44.dp,
             ) {
                 SfIcon(
-                    name = "xmark",
+                    systemName = "xmark",
                     contentDescription = "Close full screen image",
                     tint = Color.White,
                     size = 18.dp,
