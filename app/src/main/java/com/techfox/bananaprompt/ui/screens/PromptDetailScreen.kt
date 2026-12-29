@@ -25,8 +25,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurScope
@@ -46,10 +48,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.techfox.bananaprompt.DetailHeaderUi
+import com.techfox.bananaprompt.data.Ingredient
+import com.techfox.bananaprompt.data.Outfit
 import com.techfox.bananaprompt.ui.components.detail.IngredientBottomSheet
 import com.techfox.bananaprompt.ui.components.detail.PromptDeleteDialog
 import com.techfox.bananaprompt.ui.components.detail.PromptDetailContent
 import com.techfox.bananaprompt.ui.components.detail.PromptDetailFabMenu
+import com.techfox.bananaprompt.ui.components.ingredient.IngredientDetailBottomSheet
+import com.techfox.bananaprompt.ui.components.outfit.OutfitDetailBottomSheet
 import com.techfox.bananaprompt.ui.viewmodel.PromptDetailViewModel
 import io.github.neoruaa.glasmio.core.IosPageHorizontalPadding
 import io.github.neoruaa.glasmio.core.IosTypography
@@ -100,16 +106,34 @@ fun PromptDetailScreen(
     val colors = LocalGlassColors.current
     val prompt = uiState.prompt
 
+    var selectedIngredient by remember { mutableStateOf<Ingredient?>(null) }
+    var lastSelectedIngredient by remember { mutableStateOf<Ingredient?>(null) }
+    if (selectedIngredient != null) lastSelectedIngredient = selectedIngredient
+
+    var selectedOutfit by remember { mutableStateOf<Outfit?>(null) }
+    var lastSelectedOutfit by remember { mutableStateOf<Outfit?>(null) }
+    if (selectedOutfit != null) lastSelectedOutfit = selectedOutfit
+
     LaunchedEffect(promptId) {
         scrollState.scrollTo(0)
         viewModel.loadPrompt(promptId)
     }
 
-    LaunchedEffect(prompt?.id, prompt?.title, prompt?.ingredientImage, prompt?.previewImage, uiState.isContentImageVisible) {
+    LaunchedEffect(
+        prompt?.id,
+        prompt?.title,
+        prompt?.ingredientImage,
+        prompt?.previewImage,
+        uiState.linkedIngredients.size,
+        uiState.linkedOutfits.size,
+        uiState.isContentImageVisible,
+    ) {
         onHeaderUpdate(
             DetailHeaderUi(
                 title = prompt?.title?.ifBlank { "Prompt" } ?: "Prompt",
-                hasIngredient = prompt?.ingredientImage?.isNotBlank() == true,
+                hasIngredient = prompt?.ingredientImage?.isNotBlank() == true ||
+                    uiState.linkedIngredients.isNotEmpty() ||
+                    uiState.linkedOutfits.isNotEmpty(),
                 hasPreviewImage = prompt?.previewImage?.isNotBlank() == true,
                 isImageVisible = uiState.isContentImageVisible,
                 onShowIngredient = { viewModel.setShowIngredientBottomSheet(true) },
@@ -192,7 +216,43 @@ fun PromptDetailScreen(
                 IngredientBottomSheet(
                     visible = uiState.showIngredientBottomSheet && prompt != null,
                     ingredientImageFileName = prompt?.ingredientImage ?: "",
+                    linkedIngredients = uiState.linkedIngredients,
+                    linkedOutfits = uiState.linkedOutfits,
+                    onIngredientClick = { selectedIngredient = it },
+                    onOutfitClick = { selectedOutfit = it },
                     onDismiss = { viewModel.setShowIngredientBottomSheet(false) },
+                )
+
+                IngredientDetailBottomSheet(
+                    visible = selectedIngredient != null,
+                    ingredient = lastSelectedIngredient,
+                    onDismiss = { selectedIngredient = null },
+                    onCopyClick = { ingredient ->
+                        viewModel.copyReferenceImage(
+                            dirName = "ingredients",
+                            imagePath = ingredient.imagePath,
+                            isEncrypted = ingredient.isEncrypted,
+                            label = "Ingredient image",
+                            onSuccess = { Toast.makeText(context, "Image copied to clipboard", Toast.LENGTH_SHORT).show() },
+                            onError = { Toast.makeText(context, "Copy failed", Toast.LENGTH_SHORT).show() },
+                        )
+                    },
+                )
+
+                OutfitDetailBottomSheet(
+                    visible = selectedOutfit != null,
+                    outfit = lastSelectedOutfit,
+                    onDismiss = { selectedOutfit = null },
+                    onCopyClick = { outfit ->
+                        viewModel.copyReferenceImage(
+                            dirName = "outfits",
+                            imagePath = outfit.imagePath,
+                            isEncrypted = outfit.isEncrypted,
+                            label = "Outfit image",
+                            onSuccess = { Toast.makeText(context, "Outfit copied to clipboard", Toast.LENGTH_SHORT).show() },
+                            onError = { Toast.makeText(context, "Copy failed", Toast.LENGTH_SHORT).show() },
+                        )
+                    },
                 )
 
                 Box(Modifier.fillMaxSize()) {
@@ -245,6 +305,10 @@ fun PromptDetailScreen(
                                     }
                                 },
                                 isImageVisible = uiState.isContentImageVisible,
+                                linkedIngredients = uiState.linkedIngredients,
+                                linkedOutfits = uiState.linkedOutfits,
+                                onIngredientClick = { selectedIngredient = it },
+                                onOutfitClick = { selectedOutfit = it },
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .verticalScroll(scrollState)

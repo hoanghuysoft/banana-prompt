@@ -7,6 +7,10 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.techfox.bananaprompt.data.Ingredient
+import com.techfox.bananaprompt.data.IngredientRepository
+import com.techfox.bananaprompt.data.Outfit
+import com.techfox.bananaprompt.data.OutfitRepository
 import com.techfox.bananaprompt.data.Prompt
 import com.techfox.bananaprompt.data.PromptModel
 import com.techfox.bananaprompt.data.PromptRepository
@@ -18,9 +22,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -44,6 +50,8 @@ data class AddPromptUiState(
     val selectedIngredientImageUri: Uri? = null,
     val initialLocalIngredientImageFilename: String? = null,
     val ingredientImageWasCleared: Boolean = false,
+    val selectedIngredientIds: List<String> = emptyList(),
+    val selectedOutfitIds: List<String> = emptyList(),
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
     val isGeneratingTitle: Boolean = false,
@@ -76,6 +84,8 @@ data class AddPromptUiState(
                 promptText.isNotBlank() ||
                 selectedImageUri != null ||
                 selectedIngredientImageUri != null ||
+                selectedIngredientIds.isNotEmpty() ||
+                selectedOutfitIds.isNotEmpty() ||
                 selectedModel != PromptModel.DEFAULT
         } else {
             val orig = originalPrompt
@@ -87,7 +97,9 @@ data class AddPromptUiState(
                     selectedImageUri != null ||
                     imageWasCleared ||
                     selectedIngredientImageUri != null ||
-                    ingredientImageWasCleared
+                    ingredientImageWasCleared ||
+                    selectedIngredientIds != orig.ingredientIds ||
+                    selectedOutfitIds != orig.outfitIds
             }
         }
 
@@ -99,6 +111,22 @@ class AddPromptViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val _uiState = MutableStateFlow(AddPromptUiState())
     val uiState: StateFlow<AddPromptUiState> = _uiState.asStateFlow()
+
+    val availableIngredients: StateFlow<List<Ingredient>> =
+        IngredientRepository.observeIngredients(application)
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(5000),
+                emptyList()
+            )
+
+    val availableOutfits: StateFlow<List<Outfit>> =
+        OutfitRepository.observeOutfits(application)
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(5000),
+                emptyList()
+            )
 
     private val _toastEvent = MutableSharedFlow<String>()
     val toastEvent: SharedFlow<String> = _toastEvent.asSharedFlow()
@@ -128,6 +156,8 @@ class AddPromptViewModel(application: Application) : AndroidViewModel(applicatio
                         promptText = loaded.promptText,
                         initialLocalImageFilename = loaded.previewImage.takeIf { f -> f.isNotBlank() },
                         initialLocalIngredientImageFilename = loaded.ingredientImage.takeIf { f -> f.isNotBlank() },
+                        selectedIngredientIds = loaded.ingredientIds,
+                        selectedOutfitIds = loaded.outfitIds,
                         isLoading = false
                     )
                 }
@@ -187,6 +217,40 @@ class AddPromptViewModel(application: Application) : AndroidViewModel(applicatio
                 selectedIngredientImageUri = null,
                 ingredientImageWasCleared = true
             )
+        }
+    }
+
+    fun toggleIngredientSelection(ingredientId: String) {
+        _uiState.update { state ->
+            val next = if (ingredientId in state.selectedIngredientIds) {
+                state.selectedIngredientIds.filterNot { it == ingredientId }
+            } else {
+                state.selectedIngredientIds + ingredientId
+            }
+            state.copy(selectedIngredientIds = next)
+        }
+    }
+
+    fun removeIngredientSelection(ingredientId: String) {
+        _uiState.update { state ->
+            state.copy(selectedIngredientIds = state.selectedIngredientIds.filterNot { it == ingredientId })
+        }
+    }
+
+    fun toggleOutfitSelection(outfitId: String) {
+        _uiState.update { state ->
+            val next = if (outfitId in state.selectedOutfitIds) {
+                state.selectedOutfitIds.filterNot { it == outfitId }
+            } else {
+                state.selectedOutfitIds + outfitId
+            }
+            state.copy(selectedOutfitIds = next)
+        }
+    }
+
+    fun removeOutfitSelection(outfitId: String) {
+        _uiState.update { state ->
+            state.copy(selectedOutfitIds = state.selectedOutfitIds.filterNot { it == outfitId })
         }
     }
 
@@ -327,6 +391,8 @@ Act as an expert "Prompt Namer" for AI art. Your task is to distill the essence 
                         promptText = state.promptText,
                         previewImage = finalImageIdentifier,
                         ingredientImage = finalIngredientImageIdentifier,
+                        ingredientIds = state.selectedIngredientIds.distinct(),
+                        outfitIds = state.selectedOutfitIds.distinct(),
                         backgroundAlignmentY = if (state.selectedImageUri != null || state.imageWasCleared) null else original.backgroundAlignmentY
                     )
 
@@ -358,6 +424,8 @@ Act as an expert "Prompt Namer" for AI art. Your task is to distill the essence 
                         promptText = state.promptText,
                         previewImage = finalPreviewImageIdentifier,
                         ingredientImage = finalIngredientImageIdentifier,
+                        ingredientIds = state.selectedIngredientIds.distinct(),
+                        outfitIds = state.selectedOutfitIds.distinct(),
                         createdDate = LocalDateTime.now().toString(),
                         copyCount = 0
                     )

@@ -10,6 +10,8 @@ data class Prompt(
     val promptText: String,
     val previewImage: String,
     val ingredientImage: String = "",
+    val ingredientIds: List<String> = emptyList(),
+    val outfitIds: List<String> = emptyList(),
     val createdDate: String = "",
     val copyCount: Int = 0,
     val openCount: Int = 0,

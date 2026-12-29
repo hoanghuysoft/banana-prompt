@@ -10,6 +10,7 @@ import io.objectbox.BoxStore
 class AppDatabase(val boxStore: BoxStore) {
     val promptBox: Box<PromptEntity> get() = boxStore.boxFor(PromptEntity::class.java)
     val ingredientBox: Box<IngredientEntity> get() = boxStore.boxFor(IngredientEntity::class.java)
+    val outfitBox: Box<OutfitEntity> get() = boxStore.boxFor(OutfitEntity::class.java)
 
     fun close() {
         if (!boxStore.isClosed) {

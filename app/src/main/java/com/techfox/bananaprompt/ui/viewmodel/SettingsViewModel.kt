@@ -8,6 +8,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.techfox.bananaprompt.data.Ingredient
 import com.techfox.bananaprompt.data.IngredientRepository
+import com.techfox.bananaprompt.data.Outfit
+import com.techfox.bananaprompt.data.OutfitRepository
 import com.techfox.bananaprompt.data.Prompt
 import com.techfox.bananaprompt.data.PromptRepository
 import com.techfox.bananaprompt.data.ai.AiModelOption
@@ -232,9 +234,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             val prompts = PromptRepository.loadPrompts(context)
             val pinnedPrompt = PromptRepository.loadPinnedPromptIds(context)
             val ingredients = IngredientRepository.loadIngredients(context)
+            val outfits = OutfitRepository.loadOutfits(context)
 
-            if (prompts.isEmpty() && ingredients.isEmpty()) {
-                _toastEvent.emit("No prompts or ingredients to export.")
+            if (prompts.isEmpty() && ingredients.isEmpty() && outfits.isEmpty()) {
+                _toastEvent.emit("No prompts, ingredients, or outfits to export.")
                 _uiState.update { it.copy(isExporting = false) }
                 return@launch
             }
@@ -242,8 +245,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             val tempJsonFile = File(context.cacheDir, "prompts.json")
             val tempPinJsonFile = File(context.cacheDir, "pinned_prompts.json")
             val tempIngJsonFile = File(context.cacheDir, "ingredients.json")
+            val tempOutfitJsonFile = File(context.cacheDir, "outfits.json")
             val tempImagesDir = File(context.cacheDir, "export_images")
             val tempIngDir = File(context.cacheDir, "export_ingredients")
+            val tempOutfitDir = File(context.cacheDir, "export_outfits")
 
             try {
                 if (prompts.isNotEmpty()) {
@@ -255,10 +260,15 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 if (ingredients.isNotEmpty()) {
                     tempIngJsonFile.writeText(json.encodeToString(ingredients))
                 }
+                if (outfits.isNotEmpty()) {
+                    tempOutfitJsonFile.writeText(json.encodeToString(outfits))
+                }
                 if (tempImagesDir.exists()) tempImagesDir.deleteRecursively()
                 tempImagesDir.mkdirs()
                 if (tempIngDir.exists()) tempIngDir.deleteRecursively()
                 tempIngDir.mkdirs()
+                if (tempOutfitDir.exists()) tempOutfitDir.deleteRecursively()
+                tempOutfitDir.mkdirs()
 
                 val imageNamesToExport = mutableSetOf<String>()
                 prompts.forEach { prompt ->
@@ -289,6 +299,20 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     }
                 }
 
+                val outfitImagesToExport = mutableSetOf<String>()
+                outfits.forEach { outfit ->
+                    if (outfit.imagePath.isNotBlank()) outfitImagesToExport.add(outfit.imagePath)
+                }
+                val outfitAppDir = File(context.filesDir, "outfits")
+                if (outfitAppDir.exists()) {
+                    outfitImagesToExport.forEach { imageName ->
+                        val src = File(outfitAppDir, imageName)
+                        if (src.exists()) {
+                            src.copyTo(File(tempOutfitDir, imageName), overwrite = true)
+                        }
+                    }
+                }
+
                 context.contentResolver.openOutputStream(uri)?.use { outputStream ->
                     ZipOutputStream(outputStream).use { zipOut ->
                         if (tempJsonFile.exists()) {
@@ -306,6 +330,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                             tempIngJsonFile.inputStream().use { it.copyTo(zipOut) }
                             zipOut.closeEntry()
                         }
+                        if (tempOutfitJsonFile.exists()) {
+                            zipOut.putNextEntry(ZipEntry("outfits.json"))
+                            tempOutfitJsonFile.inputStream().use { it.copyTo(zipOut) }
+                            zipOut.closeEntry()
+                        }
                         tempImagesDir.listFiles()?.forEach { imageFile ->
                             zipOut.putNextEntry(ZipEntry("images/${imageFile.name}"))
                             imageFile.inputStream().use { it.copyTo(zipOut) }
@@ -314,6 +343,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                         tempIngDir.listFiles()?.forEach { ingFile ->
                             zipOut.putNextEntry(ZipEntry("ingredients/${ingFile.name}"))
                             ingFile.inputStream().use { it.copyTo(zipOut) }
+                            zipOut.closeEntry()
+                        }
+                        tempOutfitDir.listFiles()?.forEach { outfitFile ->
+                            zipOut.putNextEntry(ZipEntry("outfits/${outfitFile.name}"))
+                            outfitFile.inputStream().use { it.copyTo(zipOut) }
                             zipOut.closeEntry()
                         }
                     }
@@ -325,8 +359,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 tempJsonFile.delete()
                 tempPinJsonFile.delete()
                 tempIngJsonFile.delete()
+                tempOutfitJsonFile.delete()
                 tempImagesDir.deleteRecursively()
                 tempIngDir.deleteRecursively()
+                tempOutfitDir.deleteRecursively()
                 _uiState.update { it.copy(isExporting = false) }
             }
         }
@@ -346,9 +382,13 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             val targetIngredientsDir = File(context.filesDir, "ingredients")
             if (!targetIngredientsDir.exists()) targetIngredientsDir.mkdirs()
 
+            val targetOutfitsDir = File(context.filesDir, "outfits")
+            if (!targetOutfitsDir.exists()) targetOutfitsDir.mkdirs()
+
             var importedPromptsJson: String? = null
             var importedPinnedJson: String? = null
             var importedIngredientsJson: String? = null
+            var importedOutfitsJson: String? = null
             var imageCount = 0
 
             try {
@@ -368,6 +408,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                                     entryName == "ingredients.json" -> {
                                         importedIngredientsJson = zipIn.bufferedReader().readText()
                                     }
+                                    entryName == "outfits.json" -> {
+                                        importedOutfitsJson = zipIn.bufferedReader().readText()
+                                    }
                                     entryName.startsWith("images/") -> {
                                         val fileName = entryName.removePrefix("images/")
                                         if (fileName.isNotEmpty()) {
@@ -384,6 +427,14 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                                         }
                                         if (fileName.isNotEmpty()) {
                                             val destFile = File(targetIngredientsDir, fileName)
+                                            FileOutputStream(destFile).use { out -> zipIn.copyTo(out) }
+                                            imageCount++
+                                        }
+                                    }
+                                    entryName.startsWith("outfits/") -> {
+                                        val fileName = entryName.removePrefix("outfits/")
+                                        if (fileName.isNotEmpty()) {
+                                            val destFile = File(targetOutfitsDir, fileName)
                                             FileOutputStream(destFile).use { out -> zipIn.copyTo(out) }
                                             imageCount++
                                         }
@@ -425,7 +476,18 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     ingredientCount = importedIngredients.size
                 }
 
-                _toastEvent.emit("Imported: $promptCount prompts, $ingredientCount ingredients, $imageCount images.")
+                var outfitCount = 0
+                if (importedOutfitsJson != null) {
+                    val importedOutfits: List<Outfit> = json.decodeFromString(importedOutfitsJson)
+                    val existingOutfits = OutfitRepository.loadOutfits(context).associateBy { it.id }.toMutableMap()
+                    importedOutfits.forEach { importedOutfit ->
+                        existingOutfits[importedOutfit.id] = importedOutfit
+                    }
+                    OutfitRepository.saveOutfits(context, existingOutfits.values.toList())
+                    outfitCount = importedOutfits.size
+                }
+
+                _toastEvent.emit("Imported: $promptCount prompts, $ingredientCount ingredients, $outfitCount outfits, $imageCount images.")
             } catch (e: Exception) {
                 _toastEvent.emit("Import failed: ${e.localizedMessage}")
             } finally {

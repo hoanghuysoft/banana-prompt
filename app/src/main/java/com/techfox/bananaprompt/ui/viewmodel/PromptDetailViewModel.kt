@@ -1,10 +1,13 @@
 package com.techfox.bananaprompt.ui.viewmodel
 
 import android.app.Application
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.layout.ContentScale
+import androidx.core.content.FileProvider
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -13,6 +16,11 @@ import coil3.asDrawable
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.size.Size
+import com.techfox.bananaprompt.data.ImageEncryptionHelper
+import com.techfox.bananaprompt.data.Ingredient
+import com.techfox.bananaprompt.data.IngredientRepository
+import com.techfox.bananaprompt.data.Outfit
+import com.techfox.bananaprompt.data.OutfitRepository
 import com.techfox.bananaprompt.data.Prompt
 import com.techfox.bananaprompt.data.PromptRepository
 import com.techfox.bananaprompt.utils.FaceDetectionHelper
@@ -20,6 +28,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -27,6 +36,8 @@ import java.io.File
 
 data class PromptDetailUiState(
     val prompt: Prompt? = null,
+    val linkedIngredients: List<Ingredient> = emptyList(),
+    val linkedOutfits: List<Outfit> = emptyList(),
     val isLoading: Boolean = true,
     val imageAlignment: Alignment = Alignment.Center,
     val imageContentScale: ContentScale = ContentScale.Crop,
@@ -49,13 +60,22 @@ class PromptDetailViewModel(application: Application) : AndroidViewModel(applica
         if (currentPromptId == promptId && _uiState.value.prompt != null) {
             return
         }
+        val context = getApplication<Application>()
         val cached = runCatching {
-            PromptRepository.getPromptById(getApplication(), promptId)
+            PromptRepository.getPromptById(context, promptId)
         }.getOrNull()
         if (cached != null) {
+            val ingredients = runCatching {
+                IngredientRepository.getIngredientsByIds(context, cached.ingredientIds)
+            }.getOrDefault(emptyList())
+            val outfits = runCatching {
+                OutfitRepository.getOutfitsByIds(context, cached.outfitIds)
+            }.getOrDefault(emptyList())
             _uiState.update {
                 it.copy(
                     prompt = cached,
+                    linkedIngredients = ingredients,
+                    linkedOutfits = outfits,
                     isLoading = false,
                     imageAlignment = cached.backgroundAlignmentY?.let { y -> BiasAlignment(0f, y) }
                         ?: Alignment.Center,
@@ -67,7 +87,7 @@ class PromptDetailViewModel(application: Application) : AndroidViewModel(applica
 
     fun loadPrompt(promptId: String?) {
         if (promptId == null) {
-            _uiState.update { it.copy(isLoading = false, prompt = null) }
+            _uiState.update { it.copy(isLoading = false, prompt = null, linkedIngredients = emptyList(), linkedOutfits = emptyList()) }
             return
         }
         if (currentPromptId == promptId && _uiState.value.prompt != null) {
@@ -81,10 +101,22 @@ class PromptDetailViewModel(application: Application) : AndroidViewModel(applica
                 PromptRepository.incrementOpenCount(context, promptId)
             }
 
-            PromptRepository.observePromptById(context, promptId).collect { loadedPrompt ->
+            combine(
+                PromptRepository.observePromptById(context, promptId),
+                IngredientRepository.observeIngredients(context),
+                OutfitRepository.observeOutfits(context),
+            ) { loadedPrompt, allIngredients, allOutfits ->
+                val ingredientsById = allIngredients.associateBy { it.id }
+                val outfitsById = allOutfits.associateBy { it.id }
+                val linkedIng = loadedPrompt?.ingredientIds?.distinct()?.mapNotNull { ingredientsById[it] }.orEmpty()
+                val linkedOut = loadedPrompt?.outfitIds?.distinct()?.mapNotNull { outfitsById[it] }.orEmpty()
+                Triple(loadedPrompt, linkedIng, linkedOut)
+            }.collect { (loadedPrompt, linkedIng, linkedOut) ->
                 _uiState.update {
                     it.copy(
                         prompt = loadedPrompt,
+                        linkedIngredients = linkedIng,
+                        linkedOutfits = linkedOut,
                         isLoading = false
                     )
                 }
@@ -171,6 +203,44 @@ class PromptDetailViewModel(application: Application) : AndroidViewModel(applica
         val promptId = currentPromptId ?: return
         viewModelScope.launch {
             PromptRepository.incrementCopyCount(getApplication(), promptId)
+        }
+    }
+
+    fun copyReferenceImage(
+        dirName: String,
+        imagePath: String,
+        isEncrypted: Boolean,
+        label: String,
+        onSuccess: () -> Unit,
+        onError: () -> Unit,
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val context = getApplication<Application>()
+                val file = File(context.filesDir, "$dirName/$imagePath")
+                val shareFile = if (isEncrypted) {
+                    val bytes = ImageEncryptionHelper.decrypt(file.readBytes())
+                    val tempFile = File(context.cacheDir, "temp_${dirName}_share.jpg")
+                    tempFile.writeBytes(bytes)
+                    tempFile
+                } else {
+                    file
+                }
+                val uri = FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    shareFile
+                )
+                withContext(Dispatchers.Main) {
+                    val manager = context.getSystemService(ClipboardManager::class.java)
+                    manager?.setPrimaryClip(ClipData.newUri(context.contentResolver, label, uri))
+                    onSuccess()
+                }
+            } catch (_: Exception) {
+                withContext(Dispatchers.Main) {
+                    onError()
+                }
+            }
         }
     }
 

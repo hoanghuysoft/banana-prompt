@@ -82,6 +82,7 @@ import com.techfox.bananaprompt.ui.components.detail.FullScreenImageViewer
 import com.techfox.bananaprompt.ui.screens.AddPromptScreen
 import com.techfox.bananaprompt.ui.screens.HomeScreen
 import com.techfox.bananaprompt.ui.screens.IngredientScreen
+import com.techfox.bananaprompt.ui.screens.OutfitScreen
 import com.techfox.bananaprompt.ui.screens.PromptDetailScreen
 import com.techfox.bananaprompt.ui.screens.SettingsScreen
 import com.techfox.bananaprompt.ui.theme.readGlassAppearance
@@ -147,29 +148,40 @@ import java.io.File
 private val baseTabs = listOf(
     GlassTabItem<AppPage>(AppPage.Home, "Home", SfSymbol.House),
     GlassTabItem<AppPage>(AppPage.Ingredients, "Ingredients", SfSymbol.SquareStack),
+    GlassTabItem<AppPage>(AppPage.Outfits, "Outfits", SfSymbol.Layers),
     GlassTabItem<AppPage>(AppPage.Settings, "Settings", SfSymbol.Gearshape),
 )
 
 private val homeSelectedTabs = listOf(
     GlassTabItem<AppPage>(AppPage.Home, "Home", SfSymbol.HouseFilled),
     GlassTabItem<AppPage>(AppPage.Ingredients, "Ingredients", SfSymbol.SquareStack),
+    GlassTabItem<AppPage>(AppPage.Outfits, "Outfits", SfSymbol.Layers),
     GlassTabItem<AppPage>(AppPage.Settings, "Settings", SfSymbol.Gearshape),
 )
 
 private val ingredientsSelectedTabs = listOf(
     GlassTabItem<AppPage>(AppPage.Home, "Home", SfSymbol.House),
     GlassTabItem<AppPage>(AppPage.Ingredients, "Ingredients", SfSymbol.SquareStackFilled),
+    GlassTabItem<AppPage>(AppPage.Outfits, "Outfits", SfSymbol.Layers),
+    GlassTabItem<AppPage>(AppPage.Settings, "Settings", SfSymbol.Gearshape),
+)
+
+private val outfitsSelectedTabs = listOf(
+    GlassTabItem<AppPage>(AppPage.Home, "Home", SfSymbol.House),
+    GlassTabItem<AppPage>(AppPage.Ingredients, "Ingredients", SfSymbol.SquareStack),
+    GlassTabItem<AppPage>(AppPage.Outfits, "Outfits", SfSymbol.Layers),
     GlassTabItem<AppPage>(AppPage.Settings, "Settings", SfSymbol.Gearshape),
 )
 
 private val settingsSelectedTabs = listOf(
     GlassTabItem<AppPage>(AppPage.Home, "Home", SfSymbol.House),
     GlassTabItem<AppPage>(AppPage.Ingredients, "Ingredients", SfSymbol.SquareStack),
+    GlassTabItem<AppPage>(AppPage.Outfits, "Outfits", SfSymbol.Layers),
     GlassTabItem<AppPage>(AppPage.Settings, "Settings", SfSymbol.Settings),
 )
 
 private val searchTabItem = GlassTabItem<AppPage>(AppPage.Search, "Search", SfSymbol.Search)
-private val warmPages: List<AppPage> = listOf(AppPage.Settings, AppPage.Ingredients, AppPage.Home)
+private val warmPages: List<AppPage> = listOf(AppPage.Settings, AppPage.Outfits, AppPage.Ingredients, AppPage.Home)
 private val rootEntry: List<AppPage> = listOf(AppPage.Home)
 
 @Stable
@@ -269,10 +281,12 @@ private fun BananaPromptGalleryShell(
 
     val homeScroll = rememberTabScrollState()
     val ingredientsScroll = rememberTabScrollState()
+    val outfitsScroll = rememberTabScrollState()
     val settingsScroll = rememberTabScrollState()
     val detailScrollState = rememberScrollState()
     val editorScrollState = rememberScrollState()
     val addIngredientEvents = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
+    val addOutfitEvents = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
 
     val detailHeaders = remember { mutableStateOf<Map<String, DetailHeaderUi>>(emptyMap()) }
     val editorBackHandler = remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -303,6 +317,7 @@ private fun BananaPromptGalleryShell(
     val activeTabScroll = when (current) {
         AppPage.Home -> homeScroll.list
         AppPage.Ingredients -> ingredientsScroll.list
+        AppPage.Outfits -> outfitsScroll.list
         AppPage.Settings -> settingsScroll.list
         else -> null
     }
@@ -338,6 +353,7 @@ private fun BananaPromptGalleryShell(
             val list = when (target) {
                 AppPage.Home -> homeScroll.list
                 AppPage.Ingredients -> ingredientsScroll.list
+                AppPage.Outfits -> outfitsScroll.list
                 AppPage.Settings -> settingsScroll.list
                 else -> null
             }
@@ -553,6 +569,7 @@ private fun BananaPromptGalleryShell(
                                         page = page,
                                         homeHeader = homeScroll.header,
                                         ingredientsHeader = ingredientsScroll.header,
+                                        outfitsHeader = outfitsScroll.header,
                                         settingsHeader = settingsScroll.header,
                                         detailHeaderScroll = detailHeaderScroll,
                                         editorHeaderScroll = editorHeaderScroll,
@@ -567,6 +584,7 @@ private fun BananaPromptGalleryShell(
                                         },
                                         onAddPrompt = ::openAddPrompt,
                                         onAddIngredient = { addIngredientEvents.tryEmit(Unit) },
+                                        onAddOutfit = { addOutfitEvents.tryEmit(Unit) },
                                         onToggleTheme = {
                                             feedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                             onAppearanceChange(
@@ -600,6 +618,14 @@ private fun BananaPromptGalleryShell(
                                                             contentPadding = padding,
                                                             bottomPadding = dockBottomPadding,
                                                             addIngredientEvents = addIngredientEvents,
+                                                        )
+                                                        AppPage.Outfits -> OutfitScreen(
+                                                            listState = outfitsScroll.list,
+                                                            collapseProgress = outfitsScroll.collapse,
+                                                            scrollEdgeProgress = outfitsScroll.edge,
+                                                            contentPadding = padding,
+                                                            bottomPadding = dockBottomPadding,
+                                                            addOutfitEvents = addOutfitEvents,
                                                         )
                                                         AppPage.Settings -> SettingsScreen(
                                                             listState = settingsScroll.list,
@@ -741,6 +767,7 @@ private fun BananaPromptGalleryShell(
                                     val items = when (selected) {
                                         AppPage.Home -> homeSelectedTabs
                                         AppPage.Ingredients -> ingredientsSelectedTabs
+                                        AppPage.Outfits -> outfitsSelectedTabs
                                         AppPage.Settings -> settingsSelectedTabs
                                         else -> baseTabs
                                     }
@@ -848,6 +875,7 @@ private fun buildHeaderSpec(
     page: AppPage,
     homeHeader: GlassHeaderScrollState,
     ingredientsHeader: GlassHeaderScrollState,
+    outfitsHeader: GlassHeaderScrollState,
     settingsHeader: GlassHeaderScrollState,
     detailHeaderScroll: GlassHeaderScrollState,
     editorHeaderScroll: GlassHeaderScrollState,
@@ -857,6 +885,7 @@ private fun buildHeaderSpec(
     pop: GlassHeaderAction?,
     onAddPrompt: () -> Unit,
     onAddIngredient: () -> Unit,
+    onAddOutfit: () -> Unit,
     onToggleTheme: () -> Unit,
 ): GlassHeaderSpec {
     val leadingGroups = if (pop != null) listOf(GlassHeaderGroup("start", listOf(pop))) else emptyList()
@@ -885,6 +914,21 @@ private fun buildHeaderSpec(
                     "end",
                     listOf(
                         GlassHeaderAction("add_ingredient", "add_ingredient", "Add ingredient", onAddIngredient) {
+                            SfIcon("plus", null, size = 19.dp)
+                        }
+                    )
+                )
+            ),
+        )
+        AppPage.Outfits -> GlassHeaderSpec(
+            title = "Outfits",
+            scrollState = outfitsHeader,
+            leading = emptyList(),
+            trailing = listOf(
+                GlassHeaderGroup(
+                    "end",
+                    listOf(
+                        GlassHeaderAction("add_outfit", "add_outfit", "Add outfit", onAddOutfit) {
                             SfIcon("plus", null, size = 19.dp)
                         }
                     )

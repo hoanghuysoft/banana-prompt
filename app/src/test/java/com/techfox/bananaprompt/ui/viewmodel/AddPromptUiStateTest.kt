@@ -16,6 +16,8 @@ class AddPromptUiStateTest {
         assertTrue(clean.copy(title = "My Title").hasUnsavedChanges)
         assertTrue(clean.copy(promptText = "A cat").hasUnsavedChanges)
         assertTrue(clean.copy(selectedModel = PromptModel.CHATGPT).hasUnsavedChanges)
+        assertTrue(clean.copy(selectedIngredientIds = listOf("i1")).hasUnsavedChanges)
+        assertTrue(clean.copy(selectedOutfitIds = listOf("o1")).hasUnsavedChanges)
     }
 
     @Test
@@ -26,7 +28,9 @@ class AddPromptUiStateTest {
             model = PromptModel.GEMINI,
             promptText = "Golden hour landscape",
             previewImage = "img.jpg",
-            ingredientImage = "ing.jpg"
+            ingredientImage = "ing.jpg",
+            ingredientIds = listOf("i1"),
+            outfitIds = listOf("o1")
         )
         val unchanged = AddPromptUiState(
             isEditMode = true,
@@ -35,7 +39,9 @@ class AddPromptUiStateTest {
             selectedModel = original.model,
             promptText = original.promptText,
             initialLocalImageFilename = original.previewImage,
-            initialLocalIngredientImageFilename = original.ingredientImage
+            initialLocalIngredientImageFilename = original.ingredientImage,
+            selectedIngredientIds = original.ingredientIds,
+            selectedOutfitIds = original.outfitIds
         )
         assertFalse(unchanged.hasUnsavedChanges)
 
@@ -44,6 +50,8 @@ class AddPromptUiStateTest {
         assertTrue(unchanged.copy(selectedModel = PromptModel.CHATGPT).hasUnsavedChanges)
         assertTrue(unchanged.copy(imageWasCleared = true).hasUnsavedChanges)
         assertTrue(unchanged.copy(ingredientImageWasCleared = true).hasUnsavedChanges)
+        assertTrue(unchanged.copy(selectedIngredientIds = listOf("i1", "i2")).hasUnsavedChanges)
+        assertTrue(unchanged.copy(selectedOutfitIds = emptyList()).hasUnsavedChanges)
     }
 
     @Test

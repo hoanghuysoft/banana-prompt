@@ -15,6 +15,10 @@ sealed interface AppPage : Serializable {
         override val label: String = "Ingredients"
     }
 
+    data object Outfits : AppPage {
+        override val label: String = "Outfits"
+    }
+
     data object Settings : AppPage {
         override val label: String = "Settings"
     }
@@ -36,7 +40,7 @@ sealed interface AppPage : Serializable {
     }
 }
 
-val AppRootTabs: Set<AppPage> = setOf(AppPage.Home, AppPage.Ingredients, AppPage.Settings)
+val AppRootTabs: Set<AppPage> = setOf(AppPage.Home, AppPage.Ingredients, AppPage.Outfits, AppPage.Settings)
 
 /**
  * Mirrors LiquidDroid gallery's GalleryRoutes: Search keeps its own overlay stack so closing
@@ -48,6 +52,7 @@ data class AppRoutes(
     val tab: AppPage = AppPage.Home,
     private val home: List<AppPage> = listOf(AppPage.Home),
     private val ingredients: List<AppPage> = listOf(AppPage.Ingredients),
+    private val outfits: List<AppPage> = listOf(AppPage.Outfits),
     private val settings: List<AppPage> = listOf(AppPage.Settings),
     private val search: List<AppPage> = emptyList(),
 ) : Serializable {
@@ -56,6 +61,7 @@ data class AppRoutes(
             search.isNotEmpty() -> search
             tab == AppPage.Home -> home
             tab == AppPage.Ingredients -> ingredients
+            tab == AppPage.Outfits -> outfits
             else -> settings
         }
 
@@ -65,6 +71,7 @@ data class AppRoutes(
             return when (target) {
                 AppPage.Home -> copy(home = listOf(AppPage.Home))
                 AppPage.Ingredients -> copy(ingredients = listOf(AppPage.Ingredients))
+                AppPage.Outfits -> copy(outfits = listOf(AppPage.Outfits))
                 AppPage.Settings -> copy(settings = listOf(AppPage.Settings))
                 else -> this
             }
@@ -80,6 +87,7 @@ data class AppRoutes(
             search.isNotEmpty() -> copy(search = search + target)
             tab == AppPage.Home -> copy(home = home + target)
             tab == AppPage.Ingredients -> copy(ingredients = ingredients + target)
+            tab == AppPage.Outfits -> copy(outfits = outfits + target)
             else -> copy(settings = settings + target)
         }
     }
@@ -99,6 +107,7 @@ data class AppRoutes(
             search.isNotEmpty() -> copy(search = prefix)
             tab == AppPage.Home -> copy(home = prefix)
             tab == AppPage.Ingredients -> copy(ingredients = prefix)
+            tab == AppPage.Outfits -> copy(outfits = prefix)
             else -> copy(settings = prefix)
         }
     }

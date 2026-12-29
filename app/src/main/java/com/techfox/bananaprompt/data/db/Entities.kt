@@ -2,12 +2,30 @@ package com.techfox.bananaprompt.data.db
 
 import androidx.compose.runtime.Immutable
 import com.techfox.bananaprompt.data.Ingredient
+import com.techfox.bananaprompt.data.Outfit
 import com.techfox.bananaprompt.data.Prompt
 import com.techfox.bananaprompt.data.PromptModel
 import io.objectbox.annotation.Entity
 import io.objectbox.annotation.Id
 import io.objectbox.annotation.Index
 import io.objectbox.annotation.Unique
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+internal fun encodeIdList(ids: List<String>): String {
+    val cleaned = ids.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+    return Json.encodeToString(cleaned)
+}
+
+internal fun decodeIdList(raw: String?): List<String> {
+    if (raw.isNullOrBlank()) return emptyList()
+    return runCatching {
+        Json.decodeFromString<List<String>>(raw)
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+    }.getOrDefault(emptyList())
+}
 
 @Immutable
 @Entity
@@ -20,6 +38,8 @@ data class PromptEntity(
     var promptText: String = "",
     var previewImage: String = "",
     var ingredientImage: String = "",
+    var ingredientIdsJson: String = "[]",
+    var outfitIdsJson: String = "[]",
     @Index var createdDate: String = "",
     var copyCount: Int = 0,
     var openCount: Int = 0,
@@ -39,7 +59,9 @@ data class PromptEntity(
         openCount: Int = 0,
         backgroundAlignmentY: Float? = null,
         isPinned: Boolean = false,
-        createdAtMillis: Long = 0
+        createdAtMillis: Long = 0,
+        ingredientIdsJson: String = "[]",
+        outfitIdsJson: String = "[]"
     ) : this(
         id = 0,
         uuid = uuid,
@@ -48,6 +70,8 @@ data class PromptEntity(
         promptText = promptText,
         previewImage = previewImage,
         ingredientImage = ingredientImage,
+        ingredientIdsJson = ingredientIdsJson,
+        outfitIdsJson = outfitIdsJson,
         createdDate = createdDate,
         copyCount = copyCount,
         openCount = openCount,
@@ -84,6 +108,33 @@ data class IngredientEntity(
     )
 }
 
+@Immutable
+@Entity
+data class OutfitEntity(
+    @Id(assignable = true) var id: Long = 0,
+    @Unique var uuid: String = "",
+    var name: String = "",
+    /** File name inside internal storage (`filesDir/outfits`) */
+    var imagePath: String = "",
+    var isEncrypted: Boolean = false,
+    @Index var createdAtMillis: Long = 0
+) {
+    constructor(
+        uuid: String,
+        name: String,
+        imagePath: String,
+        isEncrypted: Boolean = false,
+        createdAtMillis: Long = System.currentTimeMillis()
+    ) : this(
+        id = 0,
+        uuid = uuid,
+        name = name,
+        imagePath = imagePath,
+        isEncrypted = isEncrypted,
+        createdAtMillis = createdAtMillis
+    )
+}
+
 fun PromptEntity.toPrompt(): Prompt = Prompt(
     id = this.uuid,
     title = this.title,
@@ -91,6 +142,8 @@ fun PromptEntity.toPrompt(): Prompt = Prompt(
     promptText = this.promptText,
     previewImage = this.previewImage,
     ingredientImage = this.ingredientImage,
+    ingredientIds = decodeIdList(this.ingredientIdsJson),
+    outfitIds = decodeIdList(this.outfitIdsJson),
     createdDate = this.createdDate,
     copyCount = this.copyCount,
     openCount = this.openCount,
@@ -109,6 +162,8 @@ fun Prompt.toEntity(
     promptText = this.promptText,
     previewImage = this.previewImage,
     ingredientImage = this.ingredientImage,
+    ingredientIdsJson = encodeIdList(this.ingredientIds),
+    outfitIdsJson = encodeIdList(this.outfitIds),
     createdDate = this.createdDate,
     copyCount = this.copyCount,
     openCount = this.openCount,
@@ -128,6 +183,25 @@ fun Ingredient.toEntity(
     id: Long = 0,
     createdAtMillis: Long = System.currentTimeMillis()
 ): IngredientEntity = IngredientEntity(
+    id = id,
+    uuid = this.id,
+    name = this.name,
+    imagePath = this.imagePath,
+    isEncrypted = this.isEncrypted,
+    createdAtMillis = createdAtMillis
+)
+
+fun OutfitEntity.toOutfit(): Outfit = Outfit(
+    id = this.uuid,
+    name = this.name,
+    imagePath = this.imagePath,
+    isEncrypted = this.isEncrypted
+)
+
+fun Outfit.toEntity(
+    id: Long = 0,
+    createdAtMillis: Long = System.currentTimeMillis()
+): OutfitEntity = OutfitEntity(
     id = id,
     uuid = this.id,
     name = this.name,

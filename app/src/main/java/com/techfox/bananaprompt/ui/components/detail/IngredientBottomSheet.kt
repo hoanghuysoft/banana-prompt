@@ -7,6 +7,8 @@ import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -22,9 +24,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import coil3.compose.rememberAsyncImagePainter
+import com.techfox.bananaprompt.data.Ingredient
+import com.techfox.bananaprompt.data.Outfit
+import com.techfox.bananaprompt.ui.components.reference.ReferenceImageCard
 import com.techfox.bananaprompt.ui.components.rememberSheetSessionKey
 import dev.liquiddroid.compose.GlassButtonSize
 import dev.liquiddroid.compose.LiquidButton
@@ -43,6 +49,10 @@ import java.io.File
 fun IngredientBottomSheet(
     visible: Boolean,
     ingredientImageFileName: String,
+    linkedIngredients: List<Ingredient> = emptyList(),
+    linkedOutfits: List<Outfit> = emptyList(),
+    onIngredientClick: (Ingredient) -> Unit = {},
+    onOutfitClick: (Outfit) -> Unit = {},
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -55,6 +65,8 @@ fun IngredientBottomSheet(
             null
         }
     }
+    val hasLegacyImage = ingredientImageModel != null && ingredientImageModel.exists()
+    val hasAny = hasLegacyImage || linkedIngredients.isNotEmpty() || linkedOutfits.isNotEmpty()
     val sessionKey = rememberSheetSessionKey(visible)
 
     key(sessionKey) {
@@ -64,12 +76,12 @@ fun IngredientBottomSheet(
             visible = visible,
             onDismissRequest = onDismiss,
             modifier = modifier,
-            title = "Ingredient image",
+            title = "References",
             sheetState = sheetState,
             fitContent = true,
             topBar = {
                 GlassSheetTopToolbar(
-                    title = "Ingredient image",
+                    title = "References",
                     actions = {
                         GlassSheetToolbarButton(onClick = onDismiss) {
                             SfIcon("xmark", "Close")
@@ -84,33 +96,117 @@ fun IngredientBottomSheet(
                     .padding(LocalLiquidSheetContentPadding.current)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                if (ingredientImageModel != null && ingredientImageModel.exists()) {
-                    Image(
-                        painter = rememberAsyncImagePainter(model = ingredientImageModel),
-                        contentDescription = "Ingredient image",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(240.dp)
-                            .clip(RoundedCornerShape(18.dp)),
-                        contentScale = ContentScale.Crop,
-                    )
-                    LiquidButton(
-                        onClick = { copyImageToClipboard(context, ingredientImageModel) },
-                        style = ButtonStyle.Prominent,
-                        size = GlassButtonSize.Large,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        SfIcon("doc.on.doc", null, tint = Color.White, size = 18.dp)
-                        Text("Copy image to clipboard", color = Color.White)
-                    }
-                } else {
+                if (!hasAny) {
                     Text(
-                        text = "No ingredient image available.",
+                        text = "No reference images linked.",
                         style = IosTypography.body,
                         color = colors.secondaryContent,
                     )
+                }
+
+                if (hasLegacyImage && ingredientImageModel != null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "ATTACHED IMAGE",
+                            style = IosTypography.footnote,
+                            fontWeight = FontWeight.Medium,
+                            color = colors.secondaryContent,
+                        )
+                        Image(
+                            painter = rememberAsyncImagePainter(model = ingredientImageModel),
+                            contentDescription = "Ingredient image",
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(220.dp)
+                                .clip(RoundedCornerShape(18.dp)),
+                            contentScale = ContentScale.Crop,
+                        )
+                        LiquidButton(
+                            onClick = { copyImageToClipboard(context, ingredientImageModel) },
+                            style = ButtonStyle.Prominent,
+                            size = GlassButtonSize.Large,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            SfIcon("doc.on.doc", null, tint = Color.White, size = 18.dp)
+                            Text("Copy image to clipboard", color = Color.White)
+                        }
+                    }
+                }
+
+                if (linkedIngredients.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "INGREDIENTS (${linkedIngredients.size})",
+                            style = IosTypography.footnote,
+                            fontWeight = FontWeight.Medium,
+                            color = colors.secondaryContent,
+                        )
+                        linkedIngredients.chunked(3).forEach { row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                for (item in row) {
+                                    key(item.id) {
+                                        ReferenceImageCard(
+                                            cacheKey = "sheet-ing-${item.id}",
+                                            dirName = "ingredients",
+                                            imagePath = item.imagePath,
+                                            name = item.name,
+                                            isEncrypted = item.isEncrypted,
+                                            onClick = {
+                                                onDismiss()
+                                                onIngredientClick(item)
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                }
+                                if (row.size < 3) {
+                                    Spacer(Modifier.weight((3 - row.size).toFloat()))
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (linkedOutfits.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "OUTFITS (${linkedOutfits.size})",
+                            style = IosTypography.footnote,
+                            fontWeight = FontWeight.Medium,
+                            color = colors.secondaryContent,
+                        )
+                        linkedOutfits.chunked(3).forEach { row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                for (item in row) {
+                                    key(item.id) {
+                                        ReferenceImageCard(
+                                            cacheKey = "sheet-out-${item.id}",
+                                            dirName = "outfits",
+                                            imagePath = item.imagePath,
+                                            name = item.name,
+                                            isEncrypted = item.isEncrypted,
+                                            onClick = {
+                                                onDismiss()
+                                                onOutfitClick(item)
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                }
+                                if (row.size < 3) {
+                                    Spacer(Modifier.weight((3 - row.size).toFloat()))
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

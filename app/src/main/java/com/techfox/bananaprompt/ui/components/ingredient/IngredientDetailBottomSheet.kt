@@ -52,7 +52,7 @@ fun IngredientDetailBottomSheet(
     ingredient: Ingredient?,
     onDismiss: () -> Unit,
     onCopyClick: (Ingredient) -> Unit,
-    onDeleteClick: (Ingredient) -> Unit,
+    onDeleteClick: ((Ingredient) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -125,14 +125,16 @@ fun IngredientDetailBottomSheet(
                         SfIcon("doc.on.doc", null, tint = Color.White, size = 18.dp)
                         Text("Copy to clipboard", color = Color.White)
                     }
-                    LiquidButton(
-                        onClick = { onDeleteClick(current) },
-                        style = ButtonStyle.Destructive,
-                        size = GlassButtonSize.Large,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        SfIcon("trash", null, tint = colors.destructive, size = 18.dp)
-                        Text("Delete Ingredient")
+                    if (onDeleteClick != null) {
+                        LiquidButton(
+                            onClick = { onDeleteClick(current) },
+                            style = ButtonStyle.Destructive,
+                            size = GlassButtonSize.Large,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            SfIcon("trash", null, tint = colors.destructive, size = 18.dp)
+                            Text("Delete Ingredient")
+                        }
                     }
                 } else {
                     Box(

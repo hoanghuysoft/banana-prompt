@@ -5,6 +5,7 @@ package com.techfox.bananaprompt.data
 import android.content.Context
 import com.techfox.bananaprompt.data.db.AppDatabase
 import com.techfox.bananaprompt.data.db.PromptEntity_
+import com.techfox.bananaprompt.data.db.encodeIdList
 import com.techfox.bananaprompt.data.db.toEntity
 import com.techfox.bananaprompt.data.db.toPrompt
 import io.objectbox.kotlin.toFlow
@@ -131,6 +132,8 @@ object PromptRepository {
             existing.promptText = updatedPrompt.promptText
             existing.previewImage = updatedPrompt.previewImage
             existing.ingredientImage = updatedPrompt.ingredientImage
+            existing.ingredientIdsJson = encodeIdList(updatedPrompt.ingredientIds)
+            existing.outfitIdsJson = encodeIdList(updatedPrompt.outfitIds)
             existing.createdDate = updatedPrompt.createdDate
             existing.copyCount = updatedPrompt.copyCount
             existing.openCount = updatedPrompt.openCount

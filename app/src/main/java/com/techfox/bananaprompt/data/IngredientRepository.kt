@@ -108,4 +108,13 @@ object IngredientRepository {
             .findFirst()
             ?.toIngredient()
     }
+
+    /**
+     * Resolve multiple ingredients preserving the requested ID order.
+     */
+    fun getIngredientsByIds(context: Context, ingredientIds: List<String>): List<Ingredient> {
+        if (ingredientIds.isEmpty()) return emptyList()
+        val byId = loadIngredients(context).associateBy { it.id }
+        return ingredientIds.distinct().mapNotNull { byId[it] }
+    }
 }

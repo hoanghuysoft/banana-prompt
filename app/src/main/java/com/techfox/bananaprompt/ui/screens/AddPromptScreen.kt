@@ -56,6 +56,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.techfox.bananaprompt.ui.components.editor.PromptMediaPickerRow
 import com.techfox.bananaprompt.ui.components.editor.PromptModelSelector
+import com.techfox.bananaprompt.ui.components.editor.PromptReferencesSection
 import com.techfox.bananaprompt.ui.components.editor.PromptTitleInput
 import com.techfox.bananaprompt.ui.viewmodel.AddPromptViewModel
 import dev.liquiddroid.compose.GlassAlertButton
@@ -99,6 +100,8 @@ fun AddPromptScreen(
     viewModel: AddPromptViewModel = viewModel(key = "editor-${promptId ?: "new"}"),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val availableIngredients by viewModel.availableIngredients.collectAsStateWithLifecycle()
+    val availableOutfits by viewModel.availableOutfits.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val colors = LocalGlassColors.current
     var showDiscardDialog by remember { mutableStateOf(false) }
@@ -272,6 +275,17 @@ fun AddPromptScreen(
                                 )
                             },
                             onClearIngredient = { viewModel.clearIngredientImage() },
+                        )
+
+                        PromptReferencesSection(
+                            availableIngredients = availableIngredients,
+                            selectedIngredientIds = uiState.selectedIngredientIds,
+                            onToggleIngredient = { viewModel.toggleIngredientSelection(it) },
+                            onRemoveIngredient = { viewModel.removeIngredientSelection(it) },
+                            availableOutfits = availableOutfits,
+                            selectedOutfitIds = uiState.selectedOutfitIds,
+                            onToggleOutfit = { viewModel.toggleOutfitSelection(it) },
+                            onRemoveOutfit = { viewModel.removeOutfitSelection(it) },
                         )
 
                         PromptModelSelector(
