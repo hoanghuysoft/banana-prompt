@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -24,6 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import coil3.compose.rememberAsyncImagePainter
+import com.techfox.bananaprompt.ui.components.rememberSheetSessionKey
 import dev.liquiddroid.compose.GlassButtonSize
 import dev.liquiddroid.compose.LiquidButton
 import dev.liquiddroid.compose.LiquidSheet
@@ -53,59 +55,63 @@ fun IngredientBottomSheet(
             null
         }
     }
-    val sheetState = rememberLiquidSheetState(skipPartiallyExpanded = true)
+    val sessionKey = rememberSheetSessionKey(visible)
 
-    LiquidSheet(
-        visible = visible,
-        onDismissRequest = onDismiss,
-        modifier = modifier,
-        title = "Ingredient image",
-        sheetState = sheetState,
-        fitContent = true,
-        topBar = {
-            GlassSheetTopToolbar(
-                title = "Ingredient image",
-                actions = {
-                    GlassSheetToolbarButton(onClick = onDismiss) {
-                        SfIcon("xmark", "Close")
-                    }
-                },
-            )
-        },
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(LocalLiquidSheetContentPadding.current)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+    key(sessionKey) {
+        val sheetState = rememberLiquidSheetState(skipPartiallyExpanded = true)
+
+        LiquidSheet(
+            visible = visible,
+            onDismissRequest = onDismiss,
+            modifier = modifier,
+            title = "Ingredient image",
+            sheetState = sheetState,
+            fitContent = true,
+            topBar = {
+                GlassSheetTopToolbar(
+                    title = "Ingredient image",
+                    actions = {
+                        GlassSheetToolbarButton(onClick = onDismiss) {
+                            SfIcon("xmark", "Close")
+                        }
+                    },
+                )
+            },
         ) {
-            if (ingredientImageModel != null && ingredientImageModel.exists()) {
-                Image(
-                    painter = rememberAsyncImagePainter(model = ingredientImageModel),
-                    contentDescription = "Ingredient image",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(240.dp)
-                        .clip(RoundedCornerShape(18.dp)),
-                    contentScale = ContentScale.Crop,
-                )
-                LiquidButton(
-                    onClick = { copyImageToClipboard(context, ingredientImageModel) },
-                    style = ButtonStyle.Prominent,
-                    size = GlassButtonSize.Large,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    SfIcon("doc.on.doc", null, tint = Color.White, size = 18.dp)
-                    Text("Copy image to clipboard", color = Color.White)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(LocalLiquidSheetContentPadding.current)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                if (ingredientImageModel != null && ingredientImageModel.exists()) {
+                    Image(
+                        painter = rememberAsyncImagePainter(model = ingredientImageModel),
+                        contentDescription = "Ingredient image",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(240.dp)
+                            .clip(RoundedCornerShape(18.dp)),
+                        contentScale = ContentScale.Crop,
+                    )
+                    LiquidButton(
+                        onClick = { copyImageToClipboard(context, ingredientImageModel) },
+                        style = ButtonStyle.Prominent,
+                        size = GlassButtonSize.Large,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        SfIcon("doc.on.doc", null, tint = Color.White, size = 18.dp)
+                        Text("Copy image to clipboard", color = Color.White)
+                    }
+                } else {
+                    Text(
+                        text = "No ingredient image available.",
+                        style = IosTypography.body,
+                        color = colors.secondaryContent,
+                    )
                 }
-            } else {
-                Text(
-                    text = "No ingredient image available.",
-                    style = IosTypography.body,
-                    color = colors.secondaryContent,
-                )
             }
         }
     }

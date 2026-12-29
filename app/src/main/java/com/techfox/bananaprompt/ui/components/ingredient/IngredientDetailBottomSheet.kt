@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -29,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.techfox.bananaprompt.data.ImageEncryptionHelper
 import com.techfox.bananaprompt.data.Ingredient
+import com.techfox.bananaprompt.ui.components.rememberSheetSessionKey
 import dev.liquiddroid.compose.GlassButtonSize
 import dev.liquiddroid.compose.LiquidButton
 import dev.liquiddroid.compose.LiquidSheet
@@ -70,70 +72,75 @@ fun IngredientDetailBottomSheet(
     }
 
     val title = ingredient?.name?.ifBlank { "Ingredient" } ?: "Ingredient"
-    val sheetState = rememberLiquidSheetState(skipPartiallyExpanded = true)
+    val isSheetVisible = visible && ingredient != null
+    val sessionKey = rememberSheetSessionKey(isSheetVisible)
 
-    LiquidSheet(
-        visible = visible && ingredient != null,
-        onDismissRequest = onDismiss,
-        modifier = modifier,
-        title = title,
-        sheetState = sheetState,
-        fitContent = true,
-        topBar = {
-            GlassSheetTopToolbar(
-                title = title,
-                actions = {
-                    GlassSheetToolbarButton(onClick = onDismiss) {
-                        SfIcon("xmark", "Close")
-                    }
-                },
-            )
-        },
-    ) {
-        val current = ingredient
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(LocalLiquidSheetContentPadding.current)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            val loaded = bitmap
-            if (current != null && loaded != null) {
-                Image(
-                    bitmap = loaded.asImageBitmap(),
-                    contentDescription = "Ingredient image",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(240.dp)
-                        .clip(RoundedCornerShape(18.dp)),
-                    contentScale = ContentScale.Crop,
+    key(sessionKey) {
+        val sheetState = rememberLiquidSheetState(skipPartiallyExpanded = true)
+
+        LiquidSheet(
+            visible = isSheetVisible,
+            onDismissRequest = onDismiss,
+            modifier = modifier,
+            title = title,
+            sheetState = sheetState,
+            fitContent = true,
+            topBar = {
+                GlassSheetTopToolbar(
+                    title = title,
+                    actions = {
+                        GlassSheetToolbarButton(onClick = onDismiss) {
+                            SfIcon("xmark", "Close")
+                        }
+                    },
                 )
-                LiquidButton(
-                    onClick = { onCopyClick(current) },
-                    style = ButtonStyle.Prominent,
-                    size = GlassButtonSize.Large,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    SfIcon("doc.on.doc", null, tint = Color.White, size = 18.dp)
-                    Text("Copy to clipboard", color = Color.White)
-                }
-                LiquidButton(
-                    onClick = { onDeleteClick(current) },
-                    style = ButtonStyle.Destructive,
-                    size = GlassButtonSize.Large,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    SfIcon("trash", null, tint = colors.destructive, size = 18.dp)
-                    Text("Delete Ingredient")
-                }
-            } else {
-                Box(
-                    modifier = Modifier.fillMaxWidth().height(120.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    GlassActivityIndicator(size = 24.dp)
+            },
+        ) {
+            val current = ingredient
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(LocalLiquidSheetContentPadding.current)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                val loaded = bitmap
+                if (current != null && loaded != null) {
+                    Image(
+                        bitmap = loaded.asImageBitmap(),
+                        contentDescription = "Ingredient image",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(240.dp)
+                            .clip(RoundedCornerShape(18.dp)),
+                        contentScale = ContentScale.Crop,
+                    )
+                    LiquidButton(
+                        onClick = { onCopyClick(current) },
+                        style = ButtonStyle.Prominent,
+                        size = GlassButtonSize.Large,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        SfIcon("doc.on.doc", null, tint = Color.White, size = 18.dp)
+                        Text("Copy to clipboard", color = Color.White)
+                    }
+                    LiquidButton(
+                        onClick = { onDeleteClick(current) },
+                        style = ButtonStyle.Destructive,
+                        size = GlassButtonSize.Large,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        SfIcon("trash", null, tint = colors.destructive, size = 18.dp)
+                        Text("Delete Ingredient")
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(120.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        GlassActivityIndicator(size = 24.dp)
+                    }
                 }
             }
         }

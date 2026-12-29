@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.techfox.bananaprompt.data.ai.AiModelOption
 import com.techfox.bananaprompt.data.ai.DEFAULT_AI_BASE_URL
 import com.techfox.bananaprompt.data.ai.DEFAULT_AI_MODEL_NAME
+import com.techfox.bananaprompt.ui.components.rememberSheetSessionKey
 import dev.liquiddroid.compose.GlassButtonSize
 import dev.liquiddroid.compose.LiquidButton
 import dev.liquiddroid.compose.LiquidIconButton
@@ -89,15 +91,18 @@ fun AiProviderSettingsBottomSheet(
         }
     }
 
-    val sheetState = rememberLiquidSheetState(skipPartiallyExpanded = true, expandFittedForKeyboard = true)
+    val sessionKey = rememberSheetSessionKey(visible)
 
-    LiquidSheet(
-        visible = visible,
-        onDismissRequest = onDismiss,
-        modifier = modifier,
-        title = "AI Provider",
-        sheetState = sheetState,
-        fitContent = false,
+    key(sessionKey) {
+        val sheetState = rememberLiquidSheetState(skipPartiallyExpanded = true, expandFittedForKeyboard = true)
+
+        LiquidSheet(
+            visible = visible,
+            onDismissRequest = onDismiss,
+            modifier = modifier,
+            title = "AI Provider",
+            sheetState = sheetState,
+            fitContent = false,
         topBar = {
             GlassSheetTopToolbar(
                 title = "AI Provider",
@@ -296,5 +301,6 @@ fun AiProviderSettingsBottomSheet(
                 }
             }
         }
+    }
     }
 }
