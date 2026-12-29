@@ -63,6 +63,13 @@ jobs:
       - name: Run unit tests and assemble Debug & Release APKs
         run: ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease --stacktrace
 
+      - name: Verify ObjectBox model UIDs are committed
+        run: |
+          if ! git diff --exit-code app/objectbox-models/default.json; then
+            echo "::error::app/objectbox-models/default.json was modified by ObjectBox during the build. Commit the updated file so existing user databases stay compatible across releases."
+            exit 1
+          fi
+
       - name: Upload unit test reports on failure
         if: failure()
         uses: actions/upload-artifact@v7
