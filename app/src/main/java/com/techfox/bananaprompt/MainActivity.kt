@@ -41,6 +41,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
@@ -96,6 +97,7 @@ import io.github.neoruaa.glasmio.core.IosTypography
 import io.github.neoruaa.glasmio.core.LocalGlassColors
 import io.github.neoruaa.glasmio.glass.GlasmioBackdropHost as GlassBackdropHost
 import io.github.neoruaa.glasmio.glass.GlasmioBackdropProvider as GlassBackdropProvider
+import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
 import io.github.neoruaa.glasmio.glass.rememberDetachedSharedGlassBackdrop
 import io.github.neoruaa.glasmio.glass.rememberSharedGlassBackdrop
 import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
@@ -117,6 +119,7 @@ import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationLayout as GlassNaviga
 import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationOperation as GlassNavigationOperation
 import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationPhase as GlassNavigationPhase
 import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationScaffold as GlassNavigationScaffold
+import io.github.neoruaa.glasmio.scaffold.GlasmioPageTitle as GlassPageTitle
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalContentPadding as glassHorizontalContentPadding
 import io.github.neoruaa.glasmio.scaffold.glasmioNavigationBarBottomMargin as glassNavigationBarBottomMargin
 import io.github.neoruaa.glasmio.scaffold.glasmioNavigationBarStyle as glassNavigationBarStyle
@@ -430,8 +433,7 @@ private fun BananaPromptGalleryShell(
         searchInput = value
     }
 
-    Box(Modifier.fillMaxSize().background(LocalGlassColors.current.groupedBackground)) {
-        GlassBackdropProvider(bar) {
+    Box(Modifier.fillMaxSize()) {
         GlassTextSelectionHost(backdrop = bar) {
             GlassAdaptiveNavigationScaffold(
                 state = panel,
@@ -582,37 +584,39 @@ private fun BananaPromptGalleryShell(
                                             sampledColor = LocalGlassColors.current.groupedBackground,
                                             modifier = Modifier.fillMaxSize(),
                                             overlayContent = {
-                                                when (tab) {
-                                                    AppPage.Home -> HomeScreen(
-                                                        listState = homeScroll.list,
-                                                        collapseProgress = homeScroll.collapse,
-                                                        scrollEdgeProgress = homeScroll.edge,
-                                                        contentPadding = padding,
-                                                        bottomPadding = dockBottomPadding,
-                                                        dialogsBackdrop = dialogs,
-                                                        onAddPromptClick = ::openAddPrompt,
-                                                        onPromptClick = ::openPromptDetail,
-                                                    )
-                                                    AppPage.Ingredients -> IngredientScreen(
-                                                        listState = ingredientsScroll.list,
-                                                        collapseProgress = ingredientsScroll.collapse,
-                                                        scrollEdgeProgress = ingredientsScroll.edge,
-                                                        contentPadding = padding,
-                                                        bottomPadding = dockBottomPadding,
-                                                        dialogsBackdrop = dialogs,
-                                                        addIngredientEvents = addIngredientEvents,
-                                                    )
-                                                    AppPage.Settings -> SettingsScreen(
-                                                        listState = settingsScroll.list,
-                                                        collapseProgress = settingsScroll.collapse,
-                                                        scrollEdgeProgress = settingsScroll.edge,
-                                                        contentPadding = padding,
-                                                        bottomPadding = dockBottomPadding,
-                                                        dialogsBackdrop = dialogs,
-                                                        appearance = appearance,
-                                                        onAppearanceChange = onAppearanceChange,
-                                                    )
-                                                    else -> Unit
+                                                CompositionLocalProvider(LocalBlurBackdrop provides dialogs) {
+                                                    when (tab) {
+                                                        AppPage.Home -> HomeScreen(
+                                                            listState = homeScroll.list,
+                                                            collapseProgress = homeScroll.collapse,
+                                                            scrollEdgeProgress = homeScroll.edge,
+                                                            contentPadding = padding,
+                                                            bottomPadding = dockBottomPadding,
+                                                            dialogsBackdrop = dialogs,
+                                                            onAddPromptClick = ::openAddPrompt,
+                                                            onPromptClick = ::openPromptDetail,
+                                                        )
+                                                        AppPage.Ingredients -> IngredientScreen(
+                                                            listState = ingredientsScroll.list,
+                                                            collapseProgress = ingredientsScroll.collapse,
+                                                            scrollEdgeProgress = ingredientsScroll.edge,
+                                                            contentPadding = padding,
+                                                            bottomPadding = dockBottomPadding,
+                                                            dialogsBackdrop = dialogs,
+                                                            addIngredientEvents = addIngredientEvents,
+                                                        )
+                                                        AppPage.Settings -> SettingsScreen(
+                                                            listState = settingsScroll.list,
+                                                            collapseProgress = settingsScroll.collapse,
+                                                            scrollEdgeProgress = settingsScroll.edge,
+                                                            contentPadding = padding,
+                                                            bottomPadding = dockBottomPadding,
+                                                            dialogsBackdrop = dialogs,
+                                                            appearance = appearance,
+                                                            onAppearanceChange = onAppearanceChange,
+                                                        )
+                                                        else -> Unit
+                                                    }
                                                 }
                                             },
                                         )
@@ -632,6 +636,7 @@ private fun BananaPromptGalleryShell(
                                                 .height(dockBottomPadding + 14.dp)
                                                 .background(edgeBrush)
                                         )
+                                        GlassPageTitle(tab)
                                     }
                                 }
 
@@ -655,54 +660,59 @@ private fun BananaPromptGalleryShell(
                                     },
                                 ) { page ->
                                     NavEntry(key = page, contentKey = page) {
-                                        when (page) {
-                                            AppPage.Home -> LiquidTabHost(
-                                                selectedRoot.value,
-                                                prepare = warmPages,
-                                            ) { tab, _ -> drawTab(tab) }
-                                            is AppPage.PromptDetail -> PromptDetailScreen(
-                                                promptId = page.promptId,
-                                                scrollState = detailScrollState,
-                                                scrollEdgeProgress = detailEdge,
-                                                contentPadding = padding,
-                                                bottomPadding = bottomInsetDp,
-                                                dialogsBackdrop = dialogs,
-                                                barBackdrop = bar,
-                                                onHeaderUpdate = { ui ->
-                                                    detailHeaders.value = detailHeaders.value + (page.promptId to ui)
-                                                },
-                                                onHeaderDispose = {
-                                                    detailHeaders.value = detailHeaders.value - page.promptId
-                                                },
-                                                onBackClick = back,
-                                                onEditClick = ::openEditPrompt,
-                                                onOpenFullScreenImage = { file, desc ->
-                                                    fullScreenImage = FullScreenImagePayload(file, desc)
-                                                },
-                                            )
-                                            AppPage.AddPrompt -> AddPromptScreen(
-                                                promptId = null,
-                                                scrollState = editorScrollState,
-                                                scrollEdgeProgress = editorEdge,
-                                                contentPadding = padding,
-                                                dialogsBackdrop = dialogs,
-                                                onRegisterBackHandler = { handler ->
-                                                    editorBackHandler.value = handler
-                                                },
-                                                onNavigateBack = back,
-                                            )
-                                            is AppPage.EditPrompt -> AddPromptScreen(
-                                                promptId = page.promptId,
-                                                scrollState = editorScrollState,
-                                                scrollEdgeProgress = editorEdge,
-                                                contentPadding = padding,
-                                                dialogsBackdrop = dialogs,
-                                                onRegisterBackHandler = { handler ->
-                                                    editorBackHandler.value = handler
-                                                },
-                                                onNavigateBack = back,
-                                            )
-                                            else -> Unit
+                                        Box(Modifier.fillMaxSize()) {
+                                            when (page) {
+                                                AppPage.Home -> LiquidTabHost(
+                                                    selectedRoot.value,
+                                                    prepare = warmPages,
+                                                ) { tab, _ -> drawTab(tab) }
+                                                is AppPage.PromptDetail -> PromptDetailScreen(
+                                                    promptId = page.promptId,
+                                                    scrollState = detailScrollState,
+                                                    scrollEdgeProgress = detailEdge,
+                                                    contentPadding = padding,
+                                                    bottomPadding = bottomInsetDp,
+                                                    dialogsBackdrop = dialogs,
+                                                    barBackdrop = bar,
+                                                    onHeaderUpdate = { ui ->
+                                                        detailHeaders.value = detailHeaders.value + (page.promptId to ui)
+                                                    },
+                                                    onHeaderDispose = {
+                                                        detailHeaders.value = detailHeaders.value - page.promptId
+                                                    },
+                                                    onBackClick = back,
+                                                    onEditClick = ::openEditPrompt,
+                                                    onOpenFullScreenImage = { file, desc ->
+                                                        fullScreenImage = FullScreenImagePayload(file, desc)
+                                                    },
+                                                )
+                                                AppPage.AddPrompt -> AddPromptScreen(
+                                                    promptId = null,
+                                                    scrollState = editorScrollState,
+                                                    scrollEdgeProgress = editorEdge,
+                                                    contentPadding = padding,
+                                                    dialogsBackdrop = dialogs,
+                                                    onRegisterBackHandler = { handler ->
+                                                        editorBackHandler.value = handler
+                                                    },
+                                                    onNavigateBack = back,
+                                                )
+                                                is AppPage.EditPrompt -> AddPromptScreen(
+                                                    promptId = page.promptId,
+                                                    scrollState = editorScrollState,
+                                                    scrollEdgeProgress = editorEdge,
+                                                    contentPadding = padding,
+                                                    dialogsBackdrop = dialogs,
+                                                    onRegisterBackHandler = { handler ->
+                                                        editorBackHandler.value = handler
+                                                    },
+                                                    onNavigateBack = back,
+                                                )
+                                                else -> Unit
+                                            }
+                                            if (page !in AppRootTabs && page != AppPage.Search) {
+                                                GlassPageTitle(page)
+                                            }
                                         }
                                     }
                                 }
@@ -772,7 +782,6 @@ private fun BananaPromptGalleryShell(
                     }
                 }
             }
-        }
         }
 
         AnimatedVisibility(

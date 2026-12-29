@@ -143,9 +143,18 @@ fun GeminiSettingsBottomSheet(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    GlassPreferenceGroupTitle("Model")
+                    Text(
+                        text = "MODEL",
+                        style = IosTypography.footnote,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                        color = colors.secondaryContent,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 16.dp),
+                    )
                     LiquidButton(
                         onClick = { onFetchModels(apiKey) },
                         enabled = apiKey.isNotBlank() && !isFetchingModels,

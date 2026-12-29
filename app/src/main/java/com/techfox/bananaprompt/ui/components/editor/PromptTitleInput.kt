@@ -12,14 +12,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.liquiddroid.compose.GlassButtonSize
 import dev.liquiddroid.compose.LiquidButton
 import io.github.neoruaa.glasmio.core.IosTypography
 import io.github.neoruaa.glasmio.core.LocalGlassColors
 import io.github.neoruaa.glasmio.icons.SfIcon
-import io.github.neoruaa.glasmio.preference.GlasmioPreferenceGroupTitle as GlassPreferenceGroupTitle
 import io.github.neoruaa.glasmio.ui.GlasmioActivityIndicator as GlassActivityIndicator
 import io.github.neoruaa.glasmio.ui.GlasmioGroupedList as GlassGroupedList
 import io.github.neoruaa.glasmio.ui.GlasmioTextField as GlassTextField
@@ -43,9 +45,20 @@ fun PromptTitleInput(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            GlassPreferenceGroupTitle("Title")
+            Text(
+                text = "TITLE",
+                style = IosTypography.footnote,
+                fontWeight = FontWeight.Medium,
+                color = colors.secondaryContent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 16.dp)
+                    .semantics { heading() },
+            )
             LiquidButton(
                 onClick = onGenerateTitle,
                 enabled = generateEnabled && !isGeneratingTitle,

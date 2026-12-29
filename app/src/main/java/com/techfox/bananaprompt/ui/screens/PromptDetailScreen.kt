@@ -31,10 +31,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurScope
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.blur.BlurRadiusSpec
 import androidx.compose.ui.graphics.blur.BlurStop
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
@@ -52,6 +54,7 @@ import com.techfox.bananaprompt.ui.viewmodel.PromptDetailViewModel
 import io.github.neoruaa.glasmio.core.IosPageHorizontalPadding
 import io.github.neoruaa.glasmio.core.IosTypography
 import io.github.neoruaa.glasmio.core.LocalGlassColors
+import io.github.neoruaa.glasmio.glass.GlasmioBackdropHost as GlassBackdropHost
 import io.github.neoruaa.glasmio.glass.GlasmioBackdropProvider as GlassBackdropProvider
 import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
 import io.github.neoruaa.glasmio.glass.render.Backdrop
@@ -125,24 +128,6 @@ fun PromptDetailScreen(
         BackHandler { viewModel.setFabMenuExpanded(false) }
     }
 
-    PromptDeleteDialog(
-        visible = uiState.showDeleteDialog && prompt != null,
-        promptTitle = prompt?.title ?: "",
-        onConfirm = {
-            viewModel.deletePrompt {
-                Toast.makeText(context, "Prompt deleted", Toast.LENGTH_SHORT).show()
-                onBackClick()
-            }
-        },
-        onDismiss = { viewModel.setShowDeleteDialog(false) },
-    )
-
-    IngredientBottomSheet(
-        visible = uiState.showIngredientBottomSheet && prompt != null,
-        ingredientImageFileName = prompt?.ingredientImage ?: "",
-        onDismiss = { viewModel.setShowIngredientBottomSheet(false) },
-    )
-
     val pagePadding = PaddingValues(
         start = IosPageHorizontalPadding,
         end = IosPageHorizontalPadding,
@@ -150,130 +135,162 @@ fun PromptDetailScreen(
         bottom = bottomPadding + 96.dp,
     )
 
-    CompositionLocalProvider(LocalBlurBackdrop provides dialogsBackdrop) {
-        Box(Modifier.fillMaxSize().background(colors.groupedBackground)) {
-            if (prompt != null && prompt.previewImage.isNotBlank()) {
-                val backgroundImageModel = remember(prompt.previewImage, context) {
-                    File(context.filesDir, "images/${prompt.previewImage}")
-                }
-                val bg = colors.groupedBackground
-                val headerFadeBrush = remember(bg) {
-                    Brush.verticalGradient(
-                        0.0f to Color.Transparent,
-                        0.25f to Color.Transparent,
-                        0.55f to bg.copy(alpha = 0.42f),
-                        0.82f to bg.copy(alpha = 0.88f),
-                        0.96f to bg,
-                        1.0f to bg,
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .fillMaxHeight(0.32f),
-                ) {
-                    AsyncImage(
-                        model = backgroundImageModel,
-                        contentDescription = null,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .blur(DetailHeaderProgressiveBlurBlock),
-                        contentScale = uiState.imageContentScale,
-                        alignment = uiState.imageAlignment,
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(headerFadeBrush),
-                    )
-                }
-            }
-
-            GlassPageBody(
-                contentPadding = pagePadding,
-                scrollBarState = scrollState,
-                topBarBlurProgress = { scrollEdgeProgress.value },
-                backgroundColor = Color.Transparent,
-            ) { body ->
-                if (uiState.isLoading) {
-                    Column(
-                        modifier = Modifier.fillMaxSize().padding(body),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        GlassActivityIndicator(size = 24.dp)
+    GlassBackdropHost(
+        modifier = Modifier.fillMaxSize(),
+        sampledContent = { _ ->
+            Box(Modifier.fillMaxSize().background(colors.groupedBackground)) {
+                if (prompt != null && prompt.previewImage.isNotBlank()) {
+                    val backgroundImageModel = remember(prompt.previewImage, context) {
+                        File(context.filesDir, "images/${prompt.previewImage}")
                     }
-                } else if (prompt == null) {
-                    Column(
-                        modifier = Modifier.fillMaxSize().padding(body),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Text(
-                            text = "Prompt not found.",
-                            style = IosTypography.body,
-                            color = colors.secondaryContent,
+                    val bg = colors.groupedBackground
+                    val headerFadeBrush = remember(bg) {
+                        Brush.verticalGradient(
+                            0.0f to Color.Transparent,
+                            0.25f to Color.Transparent,
+                            0.55f to bg.copy(alpha = 0.42f),
+                            0.82f to bg.copy(alpha = 0.88f),
+                            0.96f to bg,
+                            1.0f to bg,
                         )
                     }
-                } else {
-                    val imageModel = remember(prompt.previewImage, context) {
-                        if (prompt.previewImage.isNotBlank()) {
-                            File(context.filesDir, "images/${prompt.previewImage}")
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .fillMaxHeight(0.32f),
+                    ) {
+                        AsyncImage(
+                            model = backgroundImageModel,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .blur(DetailHeaderProgressiveBlurBlock),
+                            contentScale = uiState.imageContentScale,
+                            alignment = uiState.imageAlignment,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(headerFadeBrush),
+                        )
+                    }
+                }
+            }
+        },
+        overlayContent = { artwork ->
+            CompositionLocalProvider(LocalBlurBackdrop provides dialogsBackdrop) {
+                PromptDeleteDialog(
+                    visible = uiState.showDeleteDialog && prompt != null,
+                    promptTitle = prompt?.title ?: "",
+                    onConfirm = {
+                        viewModel.deletePrompt {
+                            Toast.makeText(context, "Prompt deleted", Toast.LENGTH_SHORT).show()
+                            onBackClick()
+                        }
+                    },
+                    onDismiss = { viewModel.setShowDeleteDialog(false) },
+                )
+
+                IngredientBottomSheet(
+                    visible = uiState.showIngredientBottomSheet && prompt != null,
+                    ingredientImageFileName = prompt?.ingredientImage ?: "",
+                    onDismiss = { viewModel.setShowIngredientBottomSheet(false) },
+                )
+
+                Box(Modifier.fillMaxSize()) {
+                    GlassPageBody(
+                        contentPadding = pagePadding,
+                        scrollBarState = scrollState,
+                        topBarBlurProgress = { scrollEdgeProgress.value },
+                        background = {
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .drawWithContent { drawLayer(artwork.graphicsLayer) },
+                            )
+                        },
+                    ) { body ->
+                        if (uiState.isLoading) {
+                            Column(
+                                modifier = Modifier.fillMaxSize().padding(body),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                            ) {
+                                GlassActivityIndicator(size = 24.dp)
+                            }
+                        } else if (prompt == null) {
+                            Column(
+                                modifier = Modifier.fillMaxSize().padding(body),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                            ) {
+                                Text(
+                                    text = "Prompt not found.",
+                                    style = IosTypography.body,
+                                    color = colors.secondaryContent,
+                                )
+                            }
                         } else {
-                            null
+                            val imageModel = remember(prompt.previewImage, context) {
+                                if (prompt.previewImage.isNotBlank()) {
+                                    File(context.filesDir, "images/${prompt.previewImage}")
+                                } else {
+                                    null
+                                }
+                            }
+                            PromptDetailContent(
+                                currentPrompt = prompt,
+                                imageModel = imageModel,
+                                onImageClick = {
+                                    if (imageModel != null) {
+                                        onOpenFullScreenImage(imageModel, "Full screen view of ${prompt.title}")
+                                    }
+                                },
+                                isImageVisible = uiState.isContentImageVisible,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(scrollState)
+                                    .padding(body),
+                            )
+                            Spacer(Modifier.height(16.dp))
                         }
                     }
-                    PromptDetailContent(
-                        currentPrompt = prompt,
-                        imageModel = imageModel,
-                        onImageClick = {
-                            if (imageModel != null) {
-                                onOpenFullScreenImage(imageModel, "Full screen view of ${prompt.title}")
-                            }
-                        },
-                        isImageVisible = uiState.isContentImageVisible,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(scrollState)
-                            .padding(body),
-                    )
-                    Spacer(Modifier.height(16.dp))
-                }
-            }
 
-            if (prompt != null) {
-                GlassBackdropProvider(barBackdrop) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .navigationBarsPadding()
-                            .padding(end = 20.dp, bottom = 20.dp),
-                    ) {
-                        PromptDetailFabMenu(
-                            expanded = uiState.fabMenuExpanded,
-                            onExpandedChange = { viewModel.setFabMenuExpanded(it) },
-                            onCopyClick = {
-                                scope.launch {
-                                    clipboardManager.setClipEntry(
-                                        ClipEntry(ClipData.newPlainText("Prompt Text", prompt.promptText))
-                                    )
-                                    Toast.makeText(context, "Prompt copied to clipboard!", Toast.LENGTH_SHORT).show()
-                                }
-                                viewModel.setFabMenuExpanded(false)
-                                viewModel.onPromptCopied()
-                            },
-                            onEditClick = {
-                                viewModel.setFabMenuExpanded(false)
-                                onEditClick(prompt.id)
-                            },
-                            onDeleteClick = {
-                                viewModel.setFabMenuExpanded(false)
-                                viewModel.setShowDeleteDialog(true)
-                            },
-                        )
+                    if (prompt != null) {
+                        GlassBackdropProvider(barBackdrop) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .navigationBarsPadding()
+                                    .padding(end = 20.dp, bottom = 20.dp),
+                            ) {
+                                PromptDetailFabMenu(
+                                    expanded = uiState.fabMenuExpanded,
+                                    onExpandedChange = { viewModel.setFabMenuExpanded(it) },
+                                    onCopyClick = {
+                                        scope.launch {
+                                            clipboardManager.setClipEntry(
+                                                ClipEntry(ClipData.newPlainText("Prompt Text", prompt.promptText))
+                                            )
+                                            Toast.makeText(context, "Prompt copied to clipboard!", Toast.LENGTH_SHORT).show()
+                                        }
+                                        viewModel.setFabMenuExpanded(false)
+                                        viewModel.onPromptCopied()
+                                    },
+                                    onEditClick = {
+                                        viewModel.setFabMenuExpanded(false)
+                                        onEditClick(prompt.id)
+                                    },
+                                    onDeleteClick = {
+                                        viewModel.setFabMenuExpanded(false)
+                                        viewModel.setShowDeleteDialog(true)
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
             }
-        }
-    }
+        },
+    )
 }

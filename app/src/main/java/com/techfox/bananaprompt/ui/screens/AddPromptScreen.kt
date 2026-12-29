@@ -41,10 +41,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -66,7 +70,6 @@ import io.github.neoruaa.glasmio.glass.GlasmioBackdropHost as GlassBackdropHost
 import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
 import io.github.neoruaa.glasmio.glass.render.Backdrop
 import io.github.neoruaa.glasmio.icons.SfIcon
-import io.github.neoruaa.glasmio.preference.GlasmioPreferenceGroupTitle as GlassPreferenceGroupTitle
 import io.github.neoruaa.glasmio.scaffold.GlasmioPageBody as GlassPageBody
 import io.github.neoruaa.glasmio.ui.GlasmioActivityIndicator as GlassActivityIndicator
 import io.github.neoruaa.glasmio.ui.GlasmioGroupedList as GlassGroupedList
@@ -118,24 +121,6 @@ fun AddPromptScreen(
         handleBackNavigation()
     }
 
-    LiquidAlert(
-        visible = showDiscardDialog,
-        onDismissRequest = { showDiscardDialog = false },
-        title = "Discard changes?",
-        message = "You have unsaved edits. Are you sure you want to leave?",
-        buttons = listOf(
-            GlassAlertButton("Keep editing", { showDiscardDialog = false }, GlassAlertRole.Cancel),
-            GlassAlertButton(
-                "Discard",
-                {
-                    showDiscardDialog = false
-                    onNavigateBack()
-                },
-                GlassAlertRole.Destructive,
-            ),
-        ),
-    )
-
     val imagePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
         onResult = { uri: Uri? -> viewModel.setSelectedImageUri(uri) },
@@ -179,7 +164,7 @@ fun AddPromptScreen(
         start = IosPageHorizontalPadding,
         end = IosPageHorizontalPadding,
         top = contentPadding.calculateTopPadding() + 8.dp,
-        bottom = 96.dp,
+        bottom = 116.dp,
     )
 
     GlassBackdropHost(
@@ -187,7 +172,25 @@ fun AddPromptScreen(
         modifier = Modifier.fillMaxSize(),
         overlayContent = {
             CompositionLocalProvider(LocalBlurBackdrop provides dialogsBackdrop) {
-        Box(Modifier.fillMaxSize().background(colors.groupedBackground)) {
+                LiquidAlert(
+                    visible = showDiscardDialog,
+                    onDismissRequest = { showDiscardDialog = false },
+                    title = "Discard changes?",
+                    message = "You have unsaved edits. Are you sure you want to leave?",
+                    buttons = listOf(
+                        GlassAlertButton("Keep editing", { showDiscardDialog = false }, GlassAlertRole.Cancel),
+                        GlassAlertButton(
+                            "Discard",
+                            {
+                                showDiscardDialog = false
+                                onNavigateBack()
+                            },
+                            GlassAlertRole.Destructive,
+                        ),
+                    ),
+                )
+
+                Box(Modifier.fillMaxSize()) {
             GlassPageBody(
                 contentPadding = pagePadding,
                 scrollBarState = scrollState,
@@ -256,17 +259,31 @@ fun AddPromptScreen(
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(start = 16.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    GlassPreferenceGroupTitle("Prompt")
+                                    Text(
+                                        text = "PROMPT",
+                                        style = IosTypography.footnote,
+                                        fontWeight = FontWeight.Medium,
+                                        color = colors.secondaryContent,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.semantics { heading() },
+                                    )
                                     Text(
                                         text = "$wordCount ${if (wordCount == 1) "word" else "words"}",
                                         style = IosTypography.footnote,
-                                        color = colors.secondaryContent,
+                                        color = colors.tertiaryContent,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
 
@@ -370,13 +387,22 @@ fun AddPromptScreen(
             }
 
             if (isFormReady) {
+                val bg = colors.groupedBackground
+                val bottomScrim = remember(bg) {
+                    Brush.verticalGradient(
+                        0f to bg.copy(alpha = 0f),
+                        0.45f to bg.copy(alpha = 0.72f),
+                        1f to bg.copy(alpha = 0.96f),
+                    )
+                }
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
+                        .background(bottomScrim)
                         .navigationBarsPadding()
                         .imePadding()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 12.dp),
                 ) {
                     LiquidButton(
                         onClick = { viewModel.savePrompt { onNavigateBack() } },
