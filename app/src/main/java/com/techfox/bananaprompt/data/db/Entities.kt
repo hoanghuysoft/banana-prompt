@@ -9,19 +9,22 @@ import io.objectbox.annotation.Entity
 import io.objectbox.annotation.Id
 import io.objectbox.annotation.Index
 import io.objectbox.annotation.Unique
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 internal fun encodeIdList(ids: List<String>): String {
     val cleaned = ids.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-    return Json.encodeToString(cleaned)
+    return JsonArray(cleaned.map { JsonPrimitive(it) }).toString()
 }
 
 internal fun decodeIdList(raw: String?): List<String> {
     if (raw.isNullOrBlank()) return emptyList()
     return runCatching {
-        Json.decodeFromString<List<String>>(raw)
-            .map { it.trim() }
+        val element = Json.parseToJsonElement(raw)
+        val array = element as? JsonArray ?: return@runCatching emptyList()
+        array.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim() }
             .filter { it.isNotEmpty() }
             .distinct()
     }.getOrDefault(emptyList())
@@ -38,8 +41,9 @@ data class PromptEntity(
     var promptText: String = "",
     var previewImage: String = "",
     var ingredientImage: String = "",
-    var ingredientIdsJson: String = "[]",
-    var outfitIdsJson: String = "[]",
+    // Nullable so existing ObjectBox rows created before these columns existed read safely as null.
+    var ingredientIdsJson: String? = null,
+    var outfitIdsJson: String? = null,
     @Index var createdDate: String = "",
     var copyCount: Int = 0,
     var openCount: Int = 0,
@@ -60,8 +64,8 @@ data class PromptEntity(
         backgroundAlignmentY: Float? = null,
         isPinned: Boolean = false,
         createdAtMillis: Long = 0,
-        ingredientIdsJson: String = "[]",
-        outfitIdsJson: String = "[]"
+        ingredientIdsJson: String? = null,
+        outfitIdsJson: String? = null
     ) : this(
         id = 0,
         uuid = uuid,

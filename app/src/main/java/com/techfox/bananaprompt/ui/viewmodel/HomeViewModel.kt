@@ -1,6 +1,7 @@
 package com.techfox.bananaprompt.ui.viewmodel
 
 import android.app.Application
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.techfox.bananaprompt.data.Prompt
@@ -9,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -25,6 +27,7 @@ enum class SortOption(val displayName: String) {
 
 data class HomeUiState(
     val isLoading: Boolean = false,
+    val errorMessage: String? = null,
     val featuredPrompts: List<Prompt> = emptyList(),
     val pinnedPrompts: List<Prompt> = emptyList(),
     val regularPrompts: List<Prompt> = emptyList(),
@@ -37,14 +40,27 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private val _sortOption = MutableStateFlow(SortOption.LatestFirst)
     val sortOption: StateFlow<SortOption> = _sortOption.asStateFlow()
 
+    private val _loadError = MutableStateFlow<String?>(null)
+
     private val promptsFlow = PromptRepository.observePrompts(application)
+        .catch { e ->
+            Log.e("HomeViewModel", "Failed to observe prompts", e)
+            _loadError.value = e.message ?: e::class.java.simpleName
+            emit(emptyList())
+        }
+
     private val pinnedIdsFlow = PromptRepository.observePinnedPromptIds(application)
+        .catch { e ->
+            Log.e("HomeViewModel", "Failed to observe pinned prompt IDs", e)
+            emit(emptySet())
+        }
 
     val uiState: StateFlow<HomeUiState> = combine(
         promptsFlow,
         pinnedIdsFlow,
-        _sortOption
-    ) { prompts, pinnedIds, sortOption ->
+        _sortOption,
+        _loadError,
+    ) { prompts, pinnedIds, sortOption, loadError ->
         val sorted = when (sortOption) {
             SortOption.LatestFirst -> prompts.sortedByDescending {
                 try {
@@ -76,11 +92,20 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
         HomeUiState(
             isLoading = false,
+            errorMessage = loadError,
             featuredPrompts = featured,
             pinnedPrompts = pinned,
             regularPrompts = regular,
             pinnedPromptIds = pinnedIds,
             sortOption = sortOption
+        )
+    }.catch { e ->
+        Log.e("HomeViewModel", "Failed to build HomeUiState", e)
+        emit(
+            HomeUiState(
+                isLoading = false,
+                errorMessage = e.message ?: e::class.java.simpleName,
+            )
         )
     }.stateIn(
         viewModelScope,

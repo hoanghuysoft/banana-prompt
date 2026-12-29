@@ -9,8 +9,11 @@ import com.techfox.bananaprompt.data.db.encodeIdList
 import com.techfox.bananaprompt.data.db.toEntity
 import com.techfox.bananaprompt.data.db.toPrompt
 import io.objectbox.kotlin.toFlow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -75,6 +78,7 @@ object PromptRepository {
             .subscribe()
             .toFlow()
             .map { list -> list.map { it.toPrompt() } }
+            .onStart { emit(withContext(Dispatchers.IO) { loadPrompts(context) }) }
 
     /**
      * Save pinned prompt IDs to ObjectBox.
@@ -119,6 +123,7 @@ object PromptRepository {
             .subscribe()
             .toFlow()
             .map { list -> list.map { it.uuid }.toSet() }
+            .onStart { emit(withContext(Dispatchers.IO) { loadPinnedPromptIds(context) }) }
 
     /**
      * Update an existing prompt or create if absent.

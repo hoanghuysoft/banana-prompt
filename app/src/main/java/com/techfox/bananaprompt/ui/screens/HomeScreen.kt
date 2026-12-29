@@ -172,6 +172,17 @@ fun HomeScreen(
                             io.github.neoruaa.glasmio.ui.GlasmioActivityIndicator(size = 24.dp)
                         }
                     }
+                } else if (uiState.errorMessage != null) {
+                    item(key = "error") {
+                        GlassContentUnavailableView(
+                            GlassContentUnavailableConfiguration(
+                                text = "Could not load prompts",
+                                secondaryText = uiState.errorMessage ?: "An unexpected database error occurred.",
+                                systemName = "exclamationmark.triangle",
+                            ),
+                            modifier = maxWidth.heightIn(min = 300.dp),
+                        )
+                    }
                 } else if (isAllEmpty) {
                     item(key = "empty") {
                         GlassContentUnavailableView(
