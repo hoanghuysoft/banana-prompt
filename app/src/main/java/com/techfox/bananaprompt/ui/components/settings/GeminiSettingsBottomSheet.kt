@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,18 +28,19 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import dev.liquiddroid.compose.GlassButtonSize
+import dev.liquiddroid.compose.LiquidButton
+import dev.liquiddroid.compose.material3.Button
+import dev.liquiddroid.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -187,12 +187,10 @@ fun GeminiSettingsBottomSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
-                    FilledTonalButton(
+                    LiquidButton(
                         onClick = { onFetchModels(apiKeyState.text.toString()) },
                         enabled = apiKeyState.text.isNotBlank() && !isFetchingModels,
-                        shape = CircleShape,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.height(32.dp)
+                        size = GlassButtonSize.Small
                     ) {
                         if (isFetchingModels) {
                             CircularProgressIndicator(
@@ -225,7 +223,6 @@ fun GeminiSettingsBottomSheet(
                     label = { Text("Model ID") },
                     placeholder = { Text("gemini-1.5-flash") },
                     singleLine = true,
-                    shape = fieldShape,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -251,7 +248,6 @@ fun GeminiSettingsBottomSheet(
                                 )
                             },
                             singleLine = true,
-                            shape = fieldShape,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -337,7 +333,6 @@ fun GeminiSettingsBottomSheet(
                     onSave(apiKeyState.text.toString(), draftModelName)
                     onDismiss()
                 },
-                shape = CircleShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)

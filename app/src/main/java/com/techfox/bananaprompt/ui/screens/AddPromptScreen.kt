@@ -14,7 +14,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,7 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -34,23 +32,21 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentPaste
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
+import dev.liquiddroid.compose.GlassButtonSize
+import dev.liquiddroid.compose.LiquidButton
+import dev.liquiddroid.compose.material3.AlertDialog
+import dev.liquiddroid.compose.material3.Button
+import dev.liquiddroid.compose.material3.IconButton
+import dev.liquiddroid.compose.material3.LargeTopAppBar
+import dev.liquiddroid.compose.material3.OutlinedTextField
+import dev.liquiddroid.compose.material3.Scaffold
+import dev.liquiddroid.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -201,20 +197,10 @@ fun AddPromptScreen(
                         )
                     },
                     navigationIcon = {
-                        Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp)) {
-                            FilledTonalIconButton(
-                                onClick = handleBackNavigation,
-                                shapes = IconButtonDefaults.shapes(),
-                                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    contentColor = MaterialTheme.colorScheme.onSurface
-                                ),
-                                content = {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = "Back"
-                                    )
-                                }
+                        IconButton(onClick = handleBackNavigation) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back"
                             )
                         }
                     },
@@ -248,7 +234,6 @@ fun AddPromptScreen(
                                     onNavigateBack()
                                 }
                             },
-                            shape = ButtonDefaults.shape,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(52.dp),
@@ -307,7 +292,6 @@ fun AddPromptScreen(
             }
         } else {
             val promptCardShape = remember { SquircleShape(24.dp) }
-            val promptFieldShape = remember { SquircleShape(16.dp) }
 
             Column(
                 modifier = modifier
@@ -379,14 +363,9 @@ fun AddPromptScreen(
                                     enter = fadeIn(),
                                     exit = fadeOut()
                                 ) {
-                                    FilledTonalButton(
+                                    LiquidButton(
                                         onClick = { viewModel.formatJsonPrompt() },
-                                        shape = CircleShape,
-                                        contentPadding = PaddingValues(
-                                            horizontal = 10.dp,
-                                            vertical = 6.dp
-                                        ),
-                                        modifier = Modifier.height(32.dp)
+                                        size = GlassButtonSize.Small
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.Code,
@@ -401,7 +380,7 @@ fun AddPromptScreen(
                                     }
                                 }
 
-                                FilledTonalButton(
+                                LiquidButton(
                                     onClick = {
                                         val clipboard =
                                             context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -421,12 +400,7 @@ fun AddPromptScreen(
                                             ).show()
                                         }
                                     },
-                                    shape = CircleShape,
-                                    contentPadding = PaddingValues(
-                                        horizontal = 10.dp,
-                                        vertical = 6.dp
-                                    ),
-                                    modifier = Modifier.height(32.dp)
+                                    size = GlassButtonSize.Small
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.ContentPaste,
@@ -464,7 +438,6 @@ fun AddPromptScreen(
                             placeholder = { Text("Paste or write your AI prompt here...") },
                             minLines = 5,
                             maxLines = 12,
-                            shape = promptFieldShape,
                             modifier = Modifier.fillMaxWidth(),
                             isError = uiState.promptTextTouched && uiState.promptText.isBlank()
                         )

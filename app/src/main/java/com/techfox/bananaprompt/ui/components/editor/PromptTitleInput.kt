@@ -2,7 +2,6 @@ package com.techfox.bananaprompt.ui.components.editor
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,15 +9,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +23,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.liquiddroid.compose.GlassButtonSize
+import dev.liquiddroid.compose.LiquidButton
+import dev.liquiddroid.compose.material3.OutlinedTextField
 import sv.lib.squircleshape.SquircleShape
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -41,7 +40,6 @@ fun PromptTitleInput(
     modifier: Modifier = Modifier
 ) {
     val cardShape = remember { SquircleShape(24.dp) }
-    val fieldShape = remember { SquircleShape(16.dp) }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -65,12 +63,10 @@ fun PromptTitleInput(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                FilledTonalButton(
+                LiquidButton(
                     onClick = onGenerateTitle,
                     enabled = generateEnabled && !isGeneratingTitle,
-                    shape = CircleShape,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    modifier = Modifier.height(32.dp)
+                    size = GlassButtonSize.Small
                 ) {
                     if (isGeneratingTitle) {
                         CircularWavyProgressIndicator(modifier = Modifier.size(16.dp))
@@ -101,7 +97,6 @@ fun PromptTitleInput(
                 onValueChange = onTitleChange,
                 placeholder = { Text("Give this prompt a short title...") },
                 singleLine = true,
-                shape = fieldShape,
                 modifier = Modifier.fillMaxWidth(),
                 isError = isError
             )

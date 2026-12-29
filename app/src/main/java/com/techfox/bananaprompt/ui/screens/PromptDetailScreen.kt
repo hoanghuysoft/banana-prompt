@@ -26,7 +26,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import dev.liquiddroid.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -308,8 +308,8 @@ fun PromptDetailScreen(
                                 externalAnimatedScope = animatedVisibilityScope,
                                 modifier = modifier
                                     .fillMaxSize()
-                                    .padding(innerPadding)
                                     .verticalScroll(scrollState)
+                                    .padding(innerPadding)
                                     .padding(
                                         start = 16.dp,
                                         end = 16.dp,

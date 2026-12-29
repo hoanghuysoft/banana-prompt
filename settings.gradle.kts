@@ -28,3 +28,5 @@ dependencyResolutionManagement {
 rootProject.name = "Banana Prompt"
 include(":app")
  
+
+apply(from = "vendor/liquiddroid/liquiddroid.settings.gradle")

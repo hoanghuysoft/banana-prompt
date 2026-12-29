@@ -10,7 +10,7 @@ package com.techfox.bananaprompt.ui.components.core
  */
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.material3.DropdownMenu
+import dev.liquiddroid.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
