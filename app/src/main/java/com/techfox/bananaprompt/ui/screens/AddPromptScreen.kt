@@ -62,6 +62,7 @@ import dev.liquiddroid.liquid.ButtonStyle
 import io.github.neoruaa.glasmio.core.IosPageHorizontalPadding
 import io.github.neoruaa.glasmio.core.IosTypography
 import io.github.neoruaa.glasmio.core.LocalGlassColors
+import io.github.neoruaa.glasmio.glass.GlasmioBackdropHost as GlassBackdropHost
 import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
 import io.github.neoruaa.glasmio.glass.render.Backdrop
 import io.github.neoruaa.glasmio.icons.SfIcon
@@ -181,7 +182,11 @@ fun AddPromptScreen(
         bottom = 96.dp,
     )
 
-    CompositionLocalProvider(LocalBlurBackdrop provides dialogsBackdrop) {
+    GlassBackdropHost(
+        sampledColor = colors.groupedBackground,
+        modifier = Modifier.fillMaxSize(),
+        overlayContent = {
+            CompositionLocalProvider(LocalBlurBackdrop provides dialogsBackdrop) {
         Box(Modifier.fillMaxSize().background(colors.groupedBackground)) {
             GlassPageBody(
                 contentPadding = pagePadding,
@@ -396,5 +401,7 @@ fun AddPromptScreen(
                 }
             }
         }
-    }
+            }
+        },
+    )
 }

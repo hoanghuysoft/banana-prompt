@@ -94,6 +94,7 @@ import dev.liquiddroid.liquid.GlassAppearance
 import io.github.neoruaa.glasmio.core.IosCardGroupSpacing
 import io.github.neoruaa.glasmio.core.IosTypography
 import io.github.neoruaa.glasmio.core.LocalGlassColors
+import io.github.neoruaa.glasmio.glass.GlasmioBackdropHost as GlassBackdropHost
 import io.github.neoruaa.glasmio.glass.GlasmioBackdropProvider as GlassBackdropProvider
 import io.github.neoruaa.glasmio.glass.rememberDetachedSharedGlassBackdrop
 import io.github.neoruaa.glasmio.glass.rememberSharedGlassBackdrop
@@ -430,6 +431,7 @@ private fun BananaPromptGalleryShell(
     }
 
     Box(Modifier.fillMaxSize().background(LocalGlassColors.current.groupedBackground)) {
+        GlassBackdropProvider(bar) {
         GlassTextSelectionHost(backdrop = bar) {
             GlassAdaptiveNavigationScaffold(
                 state = panel,
@@ -576,38 +578,44 @@ private fun BananaPromptGalleryShell(
                                 val showBottomDock = path.size == 1 && !searching
                                 val drawTab: @Composable (AppPage) -> Unit = { tab ->
                                     Box(Modifier.fillMaxSize().nestedScroll(navScroll.nestedScrollConnection)) {
-                                        when (tab) {
-                                            AppPage.Home -> HomeScreen(
-                                                listState = homeScroll.list,
-                                                collapseProgress = homeScroll.collapse,
-                                                scrollEdgeProgress = homeScroll.edge,
-                                                contentPadding = padding,
-                                                bottomPadding = dockBottomPadding,
-                                                dialogsBackdrop = dialogs,
-                                                onAddPromptClick = ::openAddPrompt,
-                                                onPromptClick = ::openPromptDetail,
-                                            )
-                                            AppPage.Ingredients -> IngredientScreen(
-                                                listState = ingredientsScroll.list,
-                                                collapseProgress = ingredientsScroll.collapse,
-                                                scrollEdgeProgress = ingredientsScroll.edge,
-                                                contentPadding = padding,
-                                                bottomPadding = dockBottomPadding,
-                                                dialogsBackdrop = dialogs,
-                                                addIngredientEvents = addIngredientEvents,
-                                            )
-                                            AppPage.Settings -> SettingsScreen(
-                                                listState = settingsScroll.list,
-                                                collapseProgress = settingsScroll.collapse,
-                                                scrollEdgeProgress = settingsScroll.edge,
-                                                contentPadding = padding,
-                                                bottomPadding = dockBottomPadding,
-                                                dialogsBackdrop = dialogs,
-                                                appearance = appearance,
-                                                onAppearanceChange = onAppearanceChange,
-                                            )
-                                            else -> Unit
-                                        }
+                                        GlassBackdropHost(
+                                            sampledColor = LocalGlassColors.current.groupedBackground,
+                                            modifier = Modifier.fillMaxSize(),
+                                            overlayContent = {
+                                                when (tab) {
+                                                    AppPage.Home -> HomeScreen(
+                                                        listState = homeScroll.list,
+                                                        collapseProgress = homeScroll.collapse,
+                                                        scrollEdgeProgress = homeScroll.edge,
+                                                        contentPadding = padding,
+                                                        bottomPadding = dockBottomPadding,
+                                                        dialogsBackdrop = dialogs,
+                                                        onAddPromptClick = ::openAddPrompt,
+                                                        onPromptClick = ::openPromptDetail,
+                                                    )
+                                                    AppPage.Ingredients -> IngredientScreen(
+                                                        listState = ingredientsScroll.list,
+                                                        collapseProgress = ingredientsScroll.collapse,
+                                                        scrollEdgeProgress = ingredientsScroll.edge,
+                                                        contentPadding = padding,
+                                                        bottomPadding = dockBottomPadding,
+                                                        dialogsBackdrop = dialogs,
+                                                        addIngredientEvents = addIngredientEvents,
+                                                    )
+                                                    AppPage.Settings -> SettingsScreen(
+                                                        listState = settingsScroll.list,
+                                                        collapseProgress = settingsScroll.collapse,
+                                                        scrollEdgeProgress = settingsScroll.edge,
+                                                        contentPadding = padding,
+                                                        bottomPadding = dockBottomPadding,
+                                                        dialogsBackdrop = dialogs,
+                                                        appearance = appearance,
+                                                        onAppearanceChange = onAppearanceChange,
+                                                    )
+                                                    else -> Unit
+                                                }
+                                            },
+                                        )
                                         // Soften scrolled content edges gently behind the floating glass dock
                                         val bg = LocalGlassColors.current.groupedBackground
                                         val edgeBrush = remember(bg) {
@@ -764,6 +772,7 @@ private fun BananaPromptGalleryShell(
                     }
                 }
             }
+        }
         }
 
         AnimatedVisibility(
