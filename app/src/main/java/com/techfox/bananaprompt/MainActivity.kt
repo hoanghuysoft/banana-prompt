@@ -577,7 +577,6 @@ private fun BananaPromptGalleryShell(
                                     )
                                 },
                             ) { padding ->
-                                val showBottomDock = path.size == 1 && !searching
                                 val drawTab: @Composable (AppPage) -> Unit = { tab ->
                                     Box(Modifier.fillMaxSize().nestedScroll(navScroll.nestedScrollConnection)) {
                                         GlassBackdropHost(
@@ -673,7 +672,6 @@ private fun BananaPromptGalleryShell(
                                                     contentPadding = padding,
                                                     bottomPadding = bottomInsetDp,
                                                     dialogsBackdrop = dialogs,
-                                                    barBackdrop = bar,
                                                     onHeaderUpdate = { ui ->
                                                         detailHeaders.value = detailHeaders.value + (page.promptId to ui)
                                                     },
@@ -716,66 +714,68 @@ private fun BananaPromptGalleryShell(
                                         }
                                     }
                                 }
+                            }
 
-                                // Floating Liquid Glass bottom dock matching LiquidDroid gallery 1:1
-                                val dockVisible by remember(searchTransition.progressState) {
-                                    derivedStateOf { searchTransition.progressState.value < 1f }
+                            // Keep the floating dock OUTSIDE GlassNavigationScaffold so its
+                            // layerBackdrop only records page content, never the bar sampling it.
+                            val showBottomDock = path.size == 1 && !searching
+                            val dockVisible by remember(searchTransition.progressState) {
+                                derivedStateOf { searchTransition.progressState.value < 1f }
+                            }
+                            if (showBottomDock || (searching && dockVisible)) {
+                                val side = if (style == GlassNavigationBarStyle.Horizontal) {
+                                    GlassAdaptiveNavigationDefaults.HorizontalLayoutSideMargin
+                                } else {
+                                    GlassAdaptiveNavigationDefaults.PortraitLayoutSideMargin
                                 }
-                                if (showBottomDock || (searching && dockVisible)) {
-                                    val side = if (style == GlassNavigationBarStyle.Horizontal) {
-                                        GlassAdaptiveNavigationDefaults.HorizontalLayoutSideMargin
-                                    } else {
-                                        GlassAdaptiveNavigationDefaults.PortraitLayoutSideMargin
+                                GlassBackdropProvider(bar) {
+                                    val pending = requested.value
+                                    LaunchedEffect(pending) {
+                                        if (pending != null && requested.value == pending) {
+                                            navigate(routes.select(pending))
+                                        }
                                     }
-                                    GlassBackdropProvider(bar) {
-                                        val pending = requested.value
-                                        LaunchedEffect(pending) {
-                                            if (pending != null && requested.value == pending) {
-                                                navigate(routes.select(pending))
+                                    val selected = pending ?: dockSelection
+                                    val items = when (selected) {
+                                        AppPage.Home -> homeSelectedTabs
+                                        AppPage.Ingredients -> ingredientsSelectedTabs
+                                        AppPage.Settings -> settingsSelectedTabs
+                                        else -> baseTabs
+                                    }
+                                    GlassNavigationBarWithTrailingItem(
+                                        detachTrailingItem = true,
+                                        items = items,
+                                        trailingItem = searchTabItem,
+                                        selectedKey = selected,
+                                        style = style,
+                                        backdrop = bar,
+                                        onSelected = { chooseTab(it, fromDock = true) },
+                                        onReselect = { chooseTab(it, fromDock = true) },
+                                        onExpand = {
+                                            navScroll.expand()
+                                            feedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                        },
+                                        compactProgress = navScroll.compactProgress,
+                                        onItemBoundsChanged = { key, bounds ->
+                                            if (key == AppPage.Search && !searching) {
+                                                searchOrigin.value = bounds
                                             }
-                                        }
-                                        val selected = pending ?: dockSelection
-                                        val items = when (selected) {
-                                            AppPage.Home -> homeSelectedTabs
-                                            AppPage.Ingredients -> ingredientsSelectedTabs
-                                            AppPage.Settings -> settingsSelectedTabs
-                                            else -> baseTabs
-                                        }
-                                        GlassNavigationBarWithTrailingItem(
-                                            detachTrailingItem = true,
-                                            items = items,
-                                            trailingItem = searchTabItem,
-                                            selectedKey = selected,
-                                            style = style,
-                                            backdrop = bar,
-                                            onSelected = { chooseTab(it, fromDock = true) },
-                                            onReselect = { chooseTab(it, fromDock = true) },
-                                            onExpand = {
-                                                navScroll.expand()
-                                                feedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                            },
-                                            compactProgress = navScroll.compactProgress,
-                                            onItemBoundsChanged = { key, bounds ->
-                                                if (key == AppPage.Search && !searching) {
-                                                    searchOrigin.value = bounds
-                                                }
-                                            },
-                                            modifier = Modifier
-                                                .align(Alignment.BottomCenter)
-                                                .widthIn(max = 620.dp)
-                                                .graphicsLayer {
-                                                    val p = searchTransition.progressState.value.coerceIn(0f, 1f)
-                                                    alpha = 1f - p
-                                                    scaleX = 1f - 0.08f * p
-                                                    scaleY = scaleX
-                                                }
-                                                .fillMaxWidth()
-                                                .padding(horizontal = side)
-                                                .padding(bottom = margin)
-                                                .glassNavigationScrollHint(navScroll.scrollHintProgress)
-                                                .windowInsetsPadding(bottomInsets),
-                                        )
-                                    }
+                                        },
+                                        modifier = Modifier
+                                            .align(Alignment.BottomCenter)
+                                            .widthIn(max = 620.dp)
+                                            .graphicsLayer {
+                                                val p = searchTransition.progressState.value.coerceIn(0f, 1f)
+                                                alpha = 1f - p
+                                                scaleX = 1f - 0.08f * p
+                                                scaleY = scaleX
+                                            }
+                                            .fillMaxWidth()
+                                            .padding(horizontal = side)
+                                            .padding(bottom = margin)
+                                            .glassNavigationScrollHint(navScroll.scrollHintProgress)
+                                            .windowInsetsPadding(bottomInsets),
+                                    )
                                 }
                             }
                         }

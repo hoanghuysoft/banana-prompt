@@ -55,7 +55,6 @@ import io.github.neoruaa.glasmio.core.IosPageHorizontalPadding
 import io.github.neoruaa.glasmio.core.IosTypography
 import io.github.neoruaa.glasmio.core.LocalGlassColors
 import io.github.neoruaa.glasmio.glass.GlasmioBackdropHost as GlassBackdropHost
-import io.github.neoruaa.glasmio.glass.GlasmioBackdropProvider as GlassBackdropProvider
 import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
 import io.github.neoruaa.glasmio.glass.render.Backdrop
 import io.github.neoruaa.glasmio.scaffold.GlasmioPageBody as GlassPageBody
@@ -83,7 +82,6 @@ fun PromptDetailScreen(
     contentPadding: PaddingValues,
     bottomPadding: Dp,
     dialogsBackdrop: Backdrop,
-    barBackdrop: Backdrop,
     onHeaderUpdate: (DetailHeaderUi) -> Unit,
     onHeaderDispose: () -> Unit,
     onBackClick: () -> Unit,
@@ -257,36 +255,34 @@ fun PromptDetailScreen(
                     }
 
                     if (prompt != null) {
-                        GlassBackdropProvider(barBackdrop) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .navigationBarsPadding()
-                                    .padding(end = 20.dp, bottom = 20.dp),
-                            ) {
-                                PromptDetailFabMenu(
-                                    expanded = uiState.fabMenuExpanded,
-                                    onExpandedChange = { viewModel.setFabMenuExpanded(it) },
-                                    onCopyClick = {
-                                        scope.launch {
-                                            clipboardManager.setClipEntry(
-                                                ClipEntry(ClipData.newPlainText("Prompt Text", prompt.promptText))
-                                            )
-                                            Toast.makeText(context, "Prompt copied to clipboard!", Toast.LENGTH_SHORT).show()
-                                        }
-                                        viewModel.setFabMenuExpanded(false)
-                                        viewModel.onPromptCopied()
-                                    },
-                                    onEditClick = {
-                                        viewModel.setFabMenuExpanded(false)
-                                        onEditClick(prompt.id)
-                                    },
-                                    onDeleteClick = {
-                                        viewModel.setFabMenuExpanded(false)
-                                        viewModel.setShowDeleteDialog(true)
-                                    },
-                                )
-                            }
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .navigationBarsPadding()
+                                .padding(end = 20.dp, bottom = 20.dp),
+                        ) {
+                            PromptDetailFabMenu(
+                                expanded = uiState.fabMenuExpanded,
+                                onExpandedChange = { viewModel.setFabMenuExpanded(it) },
+                                onCopyClick = {
+                                    scope.launch {
+                                        clipboardManager.setClipEntry(
+                                            ClipEntry(ClipData.newPlainText("Prompt Text", prompt.promptText))
+                                        )
+                                        Toast.makeText(context, "Prompt copied to clipboard!", Toast.LENGTH_SHORT).show()
+                                    }
+                                    viewModel.setFabMenuExpanded(false)
+                                    viewModel.onPromptCopied()
+                                },
+                                onEditClick = {
+                                    viewModel.setFabMenuExpanded(false)
+                                    onEditClick(prompt.id)
+                                },
+                                onDeleteClick = {
+                                    viewModel.setFabMenuExpanded(false)
+                                    viewModel.setShowDeleteDialog(true)
+                                },
+                            )
                         }
                     }
                 }
