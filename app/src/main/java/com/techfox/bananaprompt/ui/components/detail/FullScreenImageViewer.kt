@@ -17,9 +17,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.Icon
+import io.github.neoruaa.glasmio.icons.SfIcon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -191,10 +189,11 @@ fun FullScreenImageViewer(
                 },
                 size = 44.dp,
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
+                SfIcon(
+                    name = "xmark",
                     contentDescription = "Close full screen image",
                     tint = Color.White,
+                    size = 18.dp,
                 )
             }
         }

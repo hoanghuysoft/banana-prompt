@@ -9,16 +9,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -27,6 +22,7 @@ import dev.liquiddroid.compose.GlassButtonSize
 import dev.liquiddroid.compose.LiquidButton
 import dev.liquiddroid.compose.LiquidIconButton
 import dev.liquiddroid.liquid.ButtonStyle
+import io.github.neoruaa.glasmio.icons.SfIcon
 
 @Composable
 fun PromptDetailFabMenu(
@@ -56,11 +52,8 @@ fun PromptDetailFabMenu(
                     style = ButtonStyle.Regular,
                     size = GlassButtonSize.Medium
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.ContentCopy,
-                        contentDescription = null
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    SfIcon("doc.on.doc", null, size = 16.dp)
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text("Copy Prompt")
                 }
                 LiquidButton(
@@ -68,11 +61,8 @@ fun PromptDetailFabMenu(
                     style = ButtonStyle.Regular,
                     size = GlassButtonSize.Medium
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Edit,
-                        contentDescription = null
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    SfIcon("pencil", null, size = 16.dp)
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text("Edit Prompt")
                 }
                 LiquidButton(
@@ -80,11 +70,8 @@ fun PromptDetailFabMenu(
                     style = ButtonStyle.Destructive,
                     size = GlassButtonSize.Medium
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Delete,
-                        contentDescription = null
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    SfIcon("trash", null, size = 16.dp)
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text("Delete Prompt")
                 }
             }
@@ -99,10 +86,11 @@ fun PromptDetailFabMenu(
                 contentDescription = "Toggle menu"
             }
         ) {
-            Icon(
-                imageVector = if (expanded) Icons.Filled.Close else Icons.Filled.Edit,
+            SfIcon(
+                name = if (expanded) "xmark" else "pencil",
                 contentDescription = if (expanded) "Close menu" else "Open menu",
-                tint = androidx.compose.ui.graphics.Color.White
+                tint = Color.White,
+                size = 20.dp
             )
         }
     }

@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,7 +33,9 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.techfox.bananaprompt.data.ImageEncryptionHelper
 import com.techfox.bananaprompt.data.Ingredient
+import io.github.neoruaa.glasmio.core.IosTypography
 import io.github.neoruaa.glasmio.core.LocalGlassColors
+import io.github.neoruaa.glasmio.ui.GlasmioActivityIndicator as GlassActivityIndicator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -110,7 +111,7 @@ fun IngredientCard(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
-                io.github.neoruaa.glasmio.ui.GlasmioActivityIndicator(size = 20.dp)
+                GlassActivityIndicator(size = 20.dp)
             }
         }
 
@@ -126,7 +127,7 @@ fun IngredientCard(
             ) {
                 Text(
                     text = ingredient.name,
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                    style = IosTypography.caption1.copy(fontWeight = FontWeight.Medium),
                     color = Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

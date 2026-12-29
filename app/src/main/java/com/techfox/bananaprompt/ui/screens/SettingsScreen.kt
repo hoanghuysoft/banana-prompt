@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -47,9 +46,7 @@ import io.github.neoruaa.glasmio.core.IosCardGroupSpacing
 import io.github.neoruaa.glasmio.core.IosPageHorizontalPadding
 import io.github.neoruaa.glasmio.core.IosTypography
 import io.github.neoruaa.glasmio.core.LocalGlassColors
-import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
 import io.github.neoruaa.glasmio.glass.createAnimatedBlurComposeRenderEffect
-import io.github.neoruaa.glasmio.glass.render.Backdrop
 import io.github.neoruaa.glasmio.preference.GlasmioPreferenceGroupTitle as GlassPreferenceGroupTitle
 import io.github.neoruaa.glasmio.scaffold.GlasmioPageBody as GlassPageBody
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalContentPadding as glassHorizontalContentPadding
@@ -67,7 +64,6 @@ fun SettingsScreen(
     scrollEdgeProgress: State<Float>,
     contentPadding: PaddingValues,
     bottomPadding: Dp,
-    dialogsBackdrop: Backdrop,
     appearance: GlassAppearance,
     onAppearanceChange: (GlassAppearance) -> Unit,
     viewModel: SettingsViewModel = viewModel(),
@@ -138,12 +134,11 @@ fun SettingsScreen(
         bottom = bottomPadding + 24.dp,
     )
 
-    CompositionLocalProvider(LocalBlurBackdrop provides dialogsBackdrop) {
-        GlassPageBody(
-            contentPadding = pagePadding,
-            scrollBarState = listState,
-            topBarBlurProgress = { scrollEdgeProgress.value },
-        ) { body ->
+    GlassPageBody(
+        contentPadding = pagePadding,
+        scrollBarState = listState,
+        topBarBlurProgress = { scrollEdgeProgress.value },
+    ) { body ->
             LazyColumn(
                 state = listState,
                 flingBehavior = rememberGlassFlingBehavior(),
@@ -256,7 +251,6 @@ fun SettingsScreen(
                         }
                     }
                 }
-            }
         }
     }
 }

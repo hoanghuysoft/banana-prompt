@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -55,9 +54,7 @@ import io.github.neoruaa.glasmio.core.IosCardGroupSpacing
 import io.github.neoruaa.glasmio.core.IosPageHorizontalPadding
 import io.github.neoruaa.glasmio.core.IosTypography
 import io.github.neoruaa.glasmio.core.LocalGlassColors
-import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
 import io.github.neoruaa.glasmio.glass.createAnimatedBlurComposeRenderEffect
-import io.github.neoruaa.glasmio.glass.render.Backdrop
 import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableAction as GlassContentUnavailableAction
 import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableConfiguration as GlassContentUnavailableConfiguration
 import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableView as GlassContentUnavailableView
@@ -74,7 +71,6 @@ fun HomeScreen(
     scrollEdgeProgress: State<Float>,
     contentPadding: PaddingValues,
     bottomPadding: Dp,
-    dialogsBackdrop: Backdrop,
     onAddPromptClick: () -> Unit,
     onPromptClick: (String) -> Unit,
     viewModel: HomeViewModel = viewModel(),
@@ -109,12 +105,11 @@ fun HomeScreen(
         bottom = bottomPadding + 24.dp,
     )
 
-    CompositionLocalProvider(LocalBlurBackdrop provides dialogsBackdrop) {
-        GlassPageBody(
-            contentPadding = pagePadding,
-            scrollBarState = listState,
-            topBarBlurProgress = { scrollEdgeProgress.value },
-        ) { body ->
+    GlassPageBody(
+        contentPadding = pagePadding,
+        scrollBarState = listState,
+        topBarBlurProgress = { scrollEdgeProgress.value },
+    ) { body ->
             val isAllEmpty = uiState.featuredPrompts.isEmpty() &&
                 uiState.pinnedPrompts.isEmpty() &&
                 uiState.regularPrompts.isEmpty()
@@ -270,7 +265,6 @@ fun HomeScreen(
                         }
                     }
                 }
-            }
         }
     }
 }

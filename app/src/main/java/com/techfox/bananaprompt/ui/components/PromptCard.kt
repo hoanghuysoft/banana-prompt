@@ -3,6 +3,7 @@ package com.techfox.bananaprompt.ui.components
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -16,12 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -45,7 +40,9 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.techfox.bananaprompt.data.Prompt
 import com.techfox.bananaprompt.data.PromptRepository
+import io.github.neoruaa.glasmio.core.IosTypography
 import io.github.neoruaa.glasmio.core.LocalGlassColors
+import io.github.neoruaa.glasmio.icons.SfIcon
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import sv.lib.squircleshape.SquircleShape
@@ -107,9 +104,10 @@ fun PromptCard(
     val cardShape = remember { SquircleShape(26.dp) }
     val cardTopShape = remember { SquircleShape(topStart = 26.dp, topEnd = 26.dp) }
 
-    Surface(
+    Box(
         modifier = modifier
             .clip(cardShape)
+            .background(cardColor)
             .then(
                 if (onLongClick != null) {
                     Modifier.combinedClickable(
@@ -125,8 +123,6 @@ fun PromptCard(
                     )
                 }
             ),
-        shape = cardShape,
-        color = cardColor,
     ) {
         Column(Modifier.fillMaxSize()) {
             Box(
@@ -150,14 +146,13 @@ fun PromptCard(
                         .background(gradientBrush),
                 )
 
-                Surface(
-                    shape = CircleShape,
-                    color = Color.Black.copy(alpha = 0.45f),
+                Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(10.dp)
                         .size(34.dp)
                         .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.45f))
                         .clickable {
                             if (onCopyClick != null) {
                                 onCopyClick()
@@ -169,33 +164,22 @@ fun PromptCard(
                                 }
                             }
                         },
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Filled.ContentCopy,
-                            contentDescription = "Copy prompt text",
-                            tint = Color.White,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
+                    SfIcon("doc.on.doc", "Copy prompt text", tint = Color.White, size = 15.dp)
                 }
 
                 if (isPinned()) {
-                    Surface(
+                    Box(
                         modifier = Modifier
                             .align(Alignment.TopStart)
-                            .padding(10.dp),
-                        shape = CircleShape,
-                        color = glassColors.accent.copy(alpha = 0.9f),
+                            .padding(10.dp)
+                            .clip(CircleShape)
+                            .background(glassColors.accent.copy(alpha = 0.9f))
+                            .padding(7.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.PushPin,
-                            contentDescription = "Pinned",
-                            tint = Color.White,
-                            modifier = Modifier
-                                .padding(7.dp)
-                                .size(14.dp),
-                        )
+                        SfIcon("pin", "Pinned", tint = Color.White, size = 13.dp)
                     }
                 }
             }
@@ -210,7 +194,8 @@ fun PromptCard(
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = prompt.title,
-                        style = MaterialTheme.typography.titleMedium.copy(
+                        style = IosTypography.headline.copy(
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = (-0.1).sp,
                         ),
@@ -221,7 +206,7 @@ fun PromptCard(
 
                     Text(
                         text = prompt.promptText,
-                        style = MaterialTheme.typography.bodySmall.copy(
+                        style = IosTypography.footnote.copy(
                             lineHeight = 17.sp,
                         ),
                         maxLines = 2,
@@ -235,36 +220,33 @@ fun PromptCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = glassColors.content.copy(alpha = if (glassColors.isDark) 0.10f else 0.06f),
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(glassColors.content.copy(alpha = if (glassColors.isDark) 0.10f else 0.06f))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        ) {
-                            Icon(
-                                painter = painterResource(id = prompt.model.iconRes),
-                                contentDescription = prompt.model.displayName,
-                                tint = Color.Unspecified,
-                                modifier = Modifier.size(13.dp),
-                            )
-                            Text(
-                                text = prompt.model.displayName,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Medium,
-                                ),
-                                color = glassColors.content,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                        Image(
+                            painter = painterResource(id = prompt.model.iconRes),
+                            contentDescription = prompt.model.displayName,
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Text(
+                            text = prompt.model.displayName,
+                            style = IosTypography.caption1.copy(
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            color = glassColors.content,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
 
                     Text(
                         text = "$wordCount words",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = IosTypography.caption1,
                         color = glassColors.secondaryContent,
                         maxLines = 1,
                     )

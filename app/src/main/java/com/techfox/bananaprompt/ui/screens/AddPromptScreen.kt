@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -72,6 +71,7 @@ import io.github.neoruaa.glasmio.glass.render.Backdrop
 import io.github.neoruaa.glasmio.icons.SfIcon
 import io.github.neoruaa.glasmio.scaffold.GlasmioPageBody as GlassPageBody
 import io.github.neoruaa.glasmio.ui.GlasmioActivityIndicator as GlassActivityIndicator
+import io.github.neoruaa.glasmio.ui.GlasmioEditableTextField as GlassEditableTextField
 import io.github.neoruaa.glasmio.ui.GlasmioGroupedList as GlassGroupedList
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -338,9 +338,10 @@ fun AddPromptScreen(
                             }
 
                             GlassGroupedList {
-                                BasicTextField(
+                                GlassEditableTextField(
                                     value = uiState.promptText,
                                     onValueChange = { viewModel.setPromptText(it) },
+                                    singleLine = false,
                                     textStyle = IosTypography.body.copy(color = colors.content),
                                     cursorBrush = SolidColor(colors.accent),
                                     modifier = Modifier

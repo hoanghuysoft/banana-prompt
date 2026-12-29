@@ -84,7 +84,6 @@ import com.techfox.bananaprompt.ui.screens.HomeScreen
 import com.techfox.bananaprompt.ui.screens.IngredientScreen
 import com.techfox.bananaprompt.ui.screens.PromptDetailScreen
 import com.techfox.bananaprompt.ui.screens.SettingsScreen
-import com.techfox.bananaprompt.ui.theme.GlassMaterialThemeBridge
 import com.techfox.bananaprompt.ui.theme.readGlassAppearance
 import com.techfox.bananaprompt.ui.theme.saveGlassAppearance
 import com.techfox.bananaprompt.ui.viewmodel.SearchViewModel
@@ -238,13 +237,11 @@ class MainActivity : ComponentActivity() {
             }
 
             LiquidGlassTheme(settings = glassSettings) {
-                GlassMaterialThemeBridge {
-                    BananaPromptGalleryShell(
-                        appearance = appearance,
-                        dark = dark,
-                        onAppearanceChange = updateAppearance,
-                    )
-                }
+                BananaPromptGalleryShell(
+                    appearance = appearance,
+                    dark = dark,
+                    onAppearanceChange = updateAppearance,
+                )
             }
         }
     }
@@ -591,7 +588,6 @@ private fun BananaPromptGalleryShell(
                                                             scrollEdgeProgress = homeScroll.edge,
                                                             contentPadding = padding,
                                                             bottomPadding = dockBottomPadding,
-                                                            dialogsBackdrop = dialogs,
                                                             onAddPromptClick = ::openAddPrompt,
                                                             onPromptClick = ::openPromptDetail,
                                                         )
@@ -601,7 +597,6 @@ private fun BananaPromptGalleryShell(
                                                             scrollEdgeProgress = ingredientsScroll.edge,
                                                             contentPadding = padding,
                                                             bottomPadding = dockBottomPadding,
-                                                            dialogsBackdrop = dialogs,
                                                             addIngredientEvents = addIngredientEvents,
                                                         )
                                                         AppPage.Settings -> SettingsScreen(
@@ -610,7 +605,6 @@ private fun BananaPromptGalleryShell(
                                                             scrollEdgeProgress = settingsScroll.edge,
                                                             contentPadding = padding,
                                                             bottomPadding = dockBottomPadding,
-                                                            dialogsBackdrop = dialogs,
                                                             appearance = appearance,
                                                             onAppearanceChange = onAppearanceChange,
                                                         )
