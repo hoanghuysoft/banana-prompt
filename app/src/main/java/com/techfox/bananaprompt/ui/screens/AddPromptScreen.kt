@@ -11,9 +11,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,10 +27,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
@@ -37,18 +38,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
-import dev.liquiddroid.compose.GlassButtonSize
-import dev.liquiddroid.compose.LiquidButton
-import dev.liquiddroid.compose.material3.AlertDialog
-import dev.liquiddroid.compose.material3.Button
-import dev.liquiddroid.compose.material3.IconButton
-import dev.liquiddroid.compose.material3.LargeTopAppBar
-import dev.liquiddroid.compose.material3.OutlinedTextField
-import dev.liquiddroid.compose.material3.Scaffold
-import dev.liquiddroid.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,37 +50,50 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.techfox.bananaprompt.ui.components.editor.PromptMediaPickerRow
 import com.techfox.bananaprompt.ui.components.editor.PromptModelSelector
 import com.techfox.bananaprompt.ui.components.editor.PromptTitleInput
-import com.techfox.bananaprompt.ui.theme.GoogleSansFlex
 import com.techfox.bananaprompt.ui.viewmodel.AddPromptViewModel
+import dev.liquiddroid.compose.GlassButtonSize
+import dev.liquiddroid.compose.LiquidButton
+import dev.liquiddroid.compose.material3.AlertDialog
+import dev.liquiddroid.compose.material3.IconButton
+import dev.liquiddroid.compose.material3.OutlinedTextField
+import dev.liquiddroid.compose.material3.TextButton
+import dev.liquiddroid.liquid.ButtonStyle
+import io.github.neoruaa.glasmio.core.IosPageHorizontalPadding
+import io.github.neoruaa.glasmio.core.LocalGlassColors
+import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
+import io.github.neoruaa.glasmio.glass.render.Backdrop
+import io.github.neoruaa.glasmio.scaffold.GlasmioPageBody as GlassPageBody
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import sv.lib.squircleshape.SquircleShape
 import java.io.File
 
-@OptIn(ExperimentalTextApi::class)
 @Composable
 fun AddPromptScreen(
+    promptId: String?,
+    scrollState: ScrollState,
+    scrollEdgeProgress: State<Float>,
+    contentPadding: PaddingValues,
+    dialogsBackdrop: Backdrop,
+    onRegisterBackHandler: ((() -> Unit)?) -> Unit,
     onNavigateBack: () -> Unit,
-    modifier: Modifier = Modifier,
-    promptId: String? = null,
-    viewModel: AddPromptViewModel = viewModel()
+    viewModel: AddPromptViewModel = viewModel(key = "editor-${promptId ?: "new"}"),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val colors = LocalGlassColors.current
     var showDiscardDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(promptId) {
+        scrollState.scrollTo(0)
         viewModel.initialize(promptId)
     }
 
@@ -102,6 +109,11 @@ fun AddPromptScreen(
         } else if (!uiState.isSaving) {
             onNavigateBack()
         }
+    }
+
+    DisposableEffect(handleBackNavigation) {
+        onRegisterBackHandler(handleBackNavigation)
+        onDispose { onRegisterBackHandler(null) }
     }
 
     BackHandler(enabled = uiState.hasUnsavedChanges || uiState.isSaving) {
@@ -127,18 +139,18 @@ fun AddPromptScreen(
                 TextButton(onClick = { showDiscardDialog = false }) {
                     Text("Keep editing")
                 }
-            }
+            },
         )
     }
 
     val imagePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
-        onResult = { uri: Uri? -> viewModel.setSelectedImageUri(uri) }
+        onResult = { uri: Uri? -> viewModel.setSelectedImageUri(uri) },
     )
 
     val ingredientImagePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
-        onResult = { uri: Uri? -> viewModel.setSelectedIngredientImageUri(uri) }
+        onResult = { uri: Uri? -> viewModel.setSelectedIngredientImageUri(uri) },
     )
 
     val avatarModel = remember(uiState.currentImageModel, context) {
@@ -165,304 +177,251 @@ fun AddPromptScreen(
     val isValidJson = remember(uiState.promptText) {
         val trimmed = uiState.promptText.trim()
         !(!trimmed.startsWith("{") && !trimmed.startsWith("[")) && runCatching {
-            Json.decodeFromString<JsonElement>(
-                trimmed
-            )
+            Json.decodeFromString<JsonElement>(trimmed)
         }.isSuccess
     }
 
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val appBarTypography = MaterialTheme.typography.copy(
-        headlineMedium = MaterialTheme.typography.displaySmall.copy(
-            fontFamily = GoogleSansFlex,
-            fontWeight = FontWeight.Normal
-        ),
-        titleLarge = MaterialTheme.typography.titleLarge.copy(
-            fontFamily = GoogleSansFlex,
-            fontWeight = FontWeight.Normal
-        )
-    )
     val isFormReady = !uiState.isLoading && (!uiState.isEditMode || uiState.originalPrompt != null)
+    val pagePadding = PaddingValues(
+        start = IosPageHorizontalPadding,
+        end = IosPageHorizontalPadding,
+        top = contentPadding.calculateTopPadding() + 8.dp,
+        bottom = 96.dp,
+    )
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            MaterialTheme(typography = appBarTypography) {
-                LargeTopAppBar(
-                    title = {
-                        Text(
-                            text = if (uiState.isEditMode) "Edit Prompt" else "New Prompt",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = handleBackNavigation) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back"
-                            )
-                        }
-                    },
-                    scrollBehavior = scrollBehavior,
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background,
-                        scrolledContainerColor = MaterialTheme.colorScheme.background,
-                        navigationIconContentColor = Color.Unspecified,
-                        titleContentColor = MaterialTheme.colorScheme.onBackground,
-                        actionIconContentColor = Color.Unspecified
-                    )
-                )
-            }
-        },
-        bottomBar = {
-            if (isFormReady) {
-                Surface(
-                    color = Color.Transparent,
-                    tonalElevation = 0.dp
-                ) {
+    CompositionLocalProvider(LocalBlurBackdrop provides dialogsBackdrop) {
+        Box(Modifier.fillMaxSize().background(colors.groupedBackground)) {
+            GlassPageBody(
+                contentPadding = pagePadding,
+                scrollBarState = scrollState,
+                topBarBlurProgress = { scrollEdgeProgress.value },
+            ) { body ->
+                if (uiState.isLoading) {
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .imePadding()
-                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                        modifier = Modifier.fillMaxSize().padding(body),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Button(
-                            onClick = {
-                                viewModel.savePrompt {
-                                    onNavigateBack()
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp),
-                            enabled = uiState.isSaveEnabled
-                        ) {
-                            if (uiState.isSaving) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(20.dp),
-                                    strokeWidth = 2.dp,
-                                    color = MaterialTheme.colorScheme.onPrimary
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Saving...")
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Rounded.Check,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(if (uiState.isEditMode) "Save Changes" else "Save Prompt")
-                            }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            CircularProgressIndicator(color = colors.accent)
+                            Spacer(Modifier.height(8.dp))
+                            Text("Loading prompt details...", color = colors.secondaryContent)
                         }
                     }
-                }
-            }
-        },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
-    ) { innerPadding ->
-        if (uiState.isLoading) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator()
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("Loading prompt details...")
-                }
-            }
-        } else if (uiState.isEditMode && uiState.originalPrompt == null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    "Could not load prompt for editing.",
-                    style = MaterialTheme.typography.titleMedium
-                )
-            }
-        } else {
-            val promptCardShape = remember { SquircleShape(24.dp) }
-
-            Column(
-                modifier = modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(innerPadding)
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Spacer(modifier = Modifier.height(4.dp))
-
-                PromptMediaPickerRow(
-                    previewImageModel = avatarModel,
-                    ingredientImageModel = ingredientModel,
-                    onPickPreview = {
-                        imagePickerLauncher.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                } else if (uiState.isEditMode && uiState.originalPrompt == null) {
+                    Box(
+                        modifier = Modifier.fillMaxSize().padding(body),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            "Could not load prompt for editing.",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.secondaryContent,
                         )
-                    },
-                    onClearPreview = { viewModel.clearAvatar() },
-                    onPickIngredient = {
-                        ingredientImagePickerLauncher.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                        )
-                    },
-                    onClearIngredient = { viewModel.clearIngredientImage() }
-                )
-
-                PromptModelSelector(
-                    selectedModel = uiState.selectedModel,
-                    onModelSelected = { viewModel.setModel(it) }
-                )
-
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = promptCardShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow
-                ) {
+                    }
+                } else {
+                    val promptCardShape = remember { SquircleShape(24.dp) }
                     Column(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp)
+                            .fillMaxSize()
+                            .verticalScroll(scrollState)
+                            .padding(body)
+                            .imePadding(),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        Row(
+                        PromptMediaPickerRow(
+                            previewImageModel = avatarModel,
+                            ingredientImageModel = ingredientModel,
+                            onPickPreview = {
+                                imagePickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                            onClearPreview = { viewModel.clearAvatar() },
+                            onPickIngredient = {
+                                ingredientImagePickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                            onClearIngredient = { viewModel.clearIngredientImage() },
+                        )
+
+                        PromptModelSelector(
+                            selectedModel = uiState.selectedModel,
+                            onModelSelected = { viewModel.setModel(it) },
+                        )
+
+                        Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            shape = promptCardShape,
+                            color = colors.elevatedBackground,
                         ) {
-                            Column {
-                                Text(
-                                    text = "Prompt",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = "$wordCount ${if (wordCount == 1) "word" else "words"}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                                )
-                            }
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
                             ) {
-                                AnimatedVisibility(
-                                    visible = isValidJson,
-                                    enter = fadeIn(),
-                                    exit = fadeOut()
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
-                                    LiquidButton(
-                                        onClick = { viewModel.formatJsonPrompt() },
-                                        size = GlassButtonSize.Small
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Code,
-                                            contentDescription = "Format JSON",
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
+                                    Column {
                                         Text(
-                                            text = "Format",
-                                            style = MaterialTheme.typography.labelMedium
+                                            text = "Prompt",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colors.secondaryContent,
+                                        )
+                                        Text(
+                                            text = "$wordCount ${if (wordCount == 1) "word" else "words"}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = colors.secondaryContent.copy(alpha = 0.7f),
                                         )
                                     }
-                                }
 
-                                LiquidButton(
-                                    onClick = {
-                                        val clipboard =
-                                            context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                        val clipText = clipboard.primaryClip
-                                            ?.takeIf { it.itemCount > 0 }
-                                            ?.getItemAt(0)
-                                            ?.coerceToText(context)
-                                            ?.toString()
-                                            ?.trim()
-                                        if (!clipText.isNullOrBlank()) {
-                                            viewModel.setPromptText(clipText)
-                                        } else {
-                                            Toast.makeText(
-                                                context,
-                                                "Clipboard is empty",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                        }
-                                    },
-                                    size = GlassButtonSize.Small
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.ContentPaste,
-                                        contentDescription = "Paste prompt from clipboard",
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = "Paste",
-                                        style = MaterialTheme.typography.labelMedium
-                                    )
-                                }
-
-                                if (uiState.promptText.isNotBlank()) {
-                                    IconButton(
-                                        onClick = { viewModel.setPromptText("") },
-                                        modifier = Modifier.size(32.dp)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Close,
-                                            contentDescription = "Clear prompt",
-                                            modifier = Modifier.size(18.dp),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                        AnimatedVisibility(
+                                            visible = isValidJson,
+                                            enter = fadeIn(),
+                                            exit = fadeOut(),
+                                        ) {
+                                            LiquidButton(
+                                                onClick = { viewModel.formatJsonPrompt() },
+                                                size = GlassButtonSize.Small,
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Code,
+                                                    contentDescription = "Format JSON",
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                                Spacer(Modifier.width(4.dp))
+                                                Text("Format", style = MaterialTheme.typography.labelMedium)
+                                            }
+                                        }
+
+                                        LiquidButton(
+                                            onClick = {
+                                                val clipboard =
+                                                    context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                                val clipText = clipboard.primaryClip
+                                                    ?.takeIf { it.itemCount > 0 }
+                                                    ?.getItemAt(0)
+                                                    ?.coerceToText(context)
+                                                    ?.toString()
+                                                    ?.trim()
+                                                if (!clipText.isNullOrBlank()) {
+                                                    viewModel.setPromptText(clipText)
+                                                } else {
+                                                    Toast.makeText(context, "Clipboard is empty", Toast.LENGTH_SHORT).show()
+                                                }
+                                            },
+                                            size = GlassButtonSize.Small,
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.ContentPaste,
+                                                contentDescription = "Paste prompt from clipboard",
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("Paste", style = MaterialTheme.typography.labelMedium)
+                                        }
+
+                                        if (uiState.promptText.isNotBlank()) {
+                                            IconButton(
+                                                onClick = { viewModel.setPromptText("") },
+                                                modifier = Modifier.size(32.dp),
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Close,
+                                                    contentDescription = "Clear prompt",
+                                                    modifier = Modifier.size(18.dp),
+                                                    tint = colors.secondaryContent,
+                                                )
+                                            }
+                                        }
                                     }
+                                }
+
+                                Spacer(Modifier.height(10.dp))
+
+                                OutlinedTextField(
+                                    value = uiState.promptText,
+                                    onValueChange = { viewModel.setPromptText(it) },
+                                    placeholder = { Text("Paste or write your AI prompt here...") },
+                                    minLines = 5,
+                                    maxLines = 12,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    isError = uiState.promptTextTouched && uiState.promptText.isBlank(),
+                                )
+
+                                if (uiState.promptTextTouched && uiState.promptText.isBlank()) {
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = "Prompt cannot be empty",
+                                        color = colors.destructive,
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
                                 }
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        OutlinedTextField(
-                            value = uiState.promptText,
-                            onValueChange = { viewModel.setPromptText(it) },
-                            placeholder = { Text("Paste or write your AI prompt here...") },
-                            minLines = 5,
-                            maxLines = 12,
-                            modifier = Modifier.fillMaxWidth(),
-                            isError = uiState.promptTextTouched && uiState.promptText.isBlank()
+                        PromptTitleInput(
+                            title = uiState.title,
+                            onTitleChange = { viewModel.setTitle(it) },
+                            onGenerateTitle = { viewModel.generateTitle() },
+                            isGeneratingTitle = uiState.isGeneratingTitle,
+                            generateEnabled = uiState.promptText.isNotBlank(),
+                            isError = uiState.titleTouched && uiState.title.isBlank() && uiState.promptText.isNotBlank(),
                         )
 
-                        if (uiState.promptTextTouched && uiState.promptText.isBlank()) {
-                            Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(Modifier.height(16.dp))
+                    }
+                }
+            }
+
+            if (isFormReady) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .imePadding()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                ) {
+                    LiquidButton(
+                        onClick = { viewModel.savePrompt { onNavigateBack() } },
+                        style = ButtonStyle.Prominent,
+                        size = GlassButtonSize.Large,
+                        enabled = uiState.isSaveEnabled,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        if (uiState.isSaving) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                                color = Color.White,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Saving...", color = Color.White)
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
                             Text(
-                                text = "Prompt cannot be empty",
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall
+                                text = if (uiState.isEditMode) "Save Changes" else "Save Prompt",
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold,
                             )
                         }
                     }
                 }
-
-                PromptTitleInput(
-                    title = uiState.title,
-                    onTitleChange = { viewModel.setTitle(it) },
-                    onGenerateTitle = { viewModel.generateTitle() },
-                    isGeneratingTitle = uiState.isGeneratingTitle,
-                    generateEnabled = uiState.promptText.isNotBlank(),
-                    isError = uiState.titleTouched && uiState.title.isBlank() && uiState.promptText.isNotBlank()
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
             }
         }
     }

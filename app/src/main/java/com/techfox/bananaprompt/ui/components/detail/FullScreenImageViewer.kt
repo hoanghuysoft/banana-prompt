@@ -2,8 +2,6 @@ package com.techfox.bananaprompt.ui.components.detail
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -22,8 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
-import dev.liquiddroid.compose.LiquidGlassHost
-import dev.liquiddroid.compose.LiquidIconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -42,6 +38,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import dev.liquiddroid.compose.LiquidGlassHost
+import dev.liquiddroid.compose.LiquidIconButton
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import me.saket.telephoto.zoomable.ZoomSpec
@@ -53,16 +51,12 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @Composable
-fun SharedTransitionScope.FullScreenImageViewer(
+fun FullScreenImageViewer(
     imageModel: File,
     contentDescription: String,
     onDismiss: () -> Unit,
-    animatedVisibilityScope: AnimatedVisibilityScope,
-    promptId: String
 ) {
-    val zoomableState = rememberZoomableState(
-        zoomSpec = ZoomSpec(maxZoomFactor = 4f)
-    )
+    val zoomableState = rememberZoomableState(zoomSpec = ZoomSpec(maxZoomFactor = 4f))
     val zoomableImageState = rememberZoomableImageState(zoomableState)
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -80,7 +74,6 @@ fun SharedTransitionScope.FullScreenImageViewer(
     val isUnzoomed by remember {
         derivedStateOf { (zoomableState.zoomFraction ?: 0f) <= 0.01f }
     }
-
     val dragProgress by remember {
         derivedStateOf { (abs(offsetY.value) / (dismissDistancePx * 1.6f)).coerceIn(0f, 1f) }
     }
@@ -100,10 +93,8 @@ fun SharedTransitionScope.FullScreenImageViewer(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        alpha = (1f - dragProgress * 0.85f).coerceIn(0f, 1f) * 0.94f
-                    }
-                    .background(Color.Black)
+                    .graphicsLayer { alpha = (1f - dragProgress * 0.85f).coerceIn(0f, 1f) * 0.96f }
+                    .background(Color.Black),
             )
 
             val dragScale = 1f - dragProgress * 0.18f
@@ -112,121 +103,84 @@ fun SharedTransitionScope.FullScreenImageViewer(
             ZoomableAsyncImage(
                 model = imageModel,
                 contentDescription = contentDescription,
+                state = zoomableImageState,
+                onClick = { showControls = !showControls },
                 modifier = Modifier
                     .fillMaxSize()
                     .offset { IntOffset(offsetX.value.roundToInt(), offsetY.value.roundToInt()) }
                     .graphicsLayer {
                         scaleX = dragScale
                         scaleY = dragScale
-                        if (dragCornerRadius > 0.dp) {
-                            shape = RoundedCornerShape(dragCornerRadius)
-                            clip = true
-                        }
+                        shape = RoundedCornerShape(dragCornerRadius)
+                        clip = dragProgress > 0.01f
                     }
-                    .pointerInput(Unit) {
-                        val springSpec = spring<Float>(
-                            dampingRatio = 0.78f,
-                            stiffness = Spring.StiffnessMedium
-                        )
+                    .pointerInput(isUnzoomed) {
+                        if (!isUnzoomed) return@pointerInput
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
-                            if (!isUnzoomed || isDismissing) return@awaitEachGesture
-
                             val velocityTracker = VelocityTracker()
-                            var dragStarted = false
                             var totalX = 0f
                             var totalY = 0f
-                            val pointerId = down.id
+                            var trackingVertical = false
 
                             while (true) {
                                 val event = awaitPointerEvent()
-                                if (event.changes.count { it.pressed } > 1 || !isUnzoomed) {
-                                    if (dragStarted) {
-                                        isDragging = false
-                                        scope.launch { offsetX.animateTo(0f, springSpec) }
-                                        scope.launch { offsetY.animateTo(0f, springSpec) }
-                                    }
-                                    return@awaitEachGesture
+                                if (event.changes.size > 1) {
+                                    isDragging = false
+                                    break
                                 }
-
-                                val change = event.changes.firstOrNull { it.id == pointerId }
-                                    ?: event.changes.firstOrNull()
-                                    ?: break
-
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
                                 if (!change.pressed) {
-                                    if (dragStarted) {
-                                        val velocityY = velocityTracker.calculateVelocity().y
+                                    velocityTracker.addPosition(change.uptimeMillis, change.position)
+                                    val velocityY = velocityTracker.calculateVelocity().y
+                                    if (trackingVertical) {
                                         val shouldDismiss = abs(offsetY.value) > dismissDistancePx ||
-                                            (abs(velocityY) > dismissVelocityPx && abs(offsetY.value) > touchSlop * 2f)
-                                        isDragging = false
-                                        if (shouldDismiss) {
+                                            abs(velocityY) > dismissVelocityPx
+                                        if (shouldDismiss && !isDismissing) {
                                             isDismissing = true
                                             onDismiss()
                                         } else {
-                                            scope.launch { offsetX.animateTo(0f, springSpec) }
-                                            scope.launch { offsetY.animateTo(0f, springSpec) }
+                                            scope.launch {
+                                                launch { offsetX.animateTo(0f, spring(stiffness = Spring.StiffnessMedium)) }
+                                                launch { offsetY.animateTo(0f, spring(stiffness = Spring.StiffnessMedium)) }
+                                            }
                                         }
                                     }
+                                    isDragging = false
                                     break
                                 }
 
                                 val delta = change.positionChange()
-                                if (!dragStarted) {
-                                    totalX += delta.x
-                                    totalY += delta.y
-                                    if (abs(totalY) > touchSlop && abs(totalY) > abs(totalX) * 1.15f) {
-                                        dragStarted = true
-                                        isDragging = true
-                                    } else if (abs(totalX) > touchSlop * 1.5f && abs(totalX) > abs(totalY)) {
-                                        return@awaitEachGesture
-                                    }
+                                totalX += delta.x
+                                totalY += delta.y
+
+                                if (!trackingVertical && abs(totalY) > touchSlop && abs(totalY) > abs(totalX)) {
+                                    trackingVertical = true
+                                    isDragging = true
                                 }
 
-                                if (dragStarted) {
+                                if (trackingVertical) {
                                     change.consume()
                                     velocityTracker.addPosition(change.uptimeMillis, change.position)
-                                    val nextX = offsetX.value + delta.x * 0.75f
-                                    val nextY = offsetY.value + delta.y
                                     scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                        offsetX.snapTo(nextX)
-                                        offsetY.snapTo(nextY)
+                                        offsetX.snapTo(offsetX.value + delta.x)
+                                        offsetY.snapTo(offsetY.value + delta.y)
                                     }
                                 }
                             }
                         }
-                    }
-                    .sharedBounds(
-                        sharedContentState = rememberSharedContentState(key = "fullscreen-image-$promptId"),
-                        animatedVisibilityScope = animatedVisibilityScope,
-                        boundsTransform = { _, _ ->
-                            spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMediumLow)
-                        },
-                        resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
-                        zIndexInOverlay = 2f
-                    ),
-                state = zoomableImageState,
-                onClick = {
-                    if (!isDismissing) {
-                        showControls = !showControls
-                    }
-                },
-                onLongClick = {
-                    if (isUnzoomed && !isDismissing) {
-                        isDismissing = true
-                        onDismiss()
-                    }
-                }
+                    },
             )
-        }
+        },
     ) {
         AnimatedVisibility(
-            visible = showControls && !isDragging && !isDismissing && isUnzoomed,
-            enter = fadeIn(animationSpec = tween(180)),
-            exit = fadeOut(animationSpec = tween(120)),
+            visible = showControls && !isDragging,
+            enter = fadeIn(tween(150)),
+            exit = fadeOut(tween(150)),
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .statusBarsPadding()
-                .padding(16.dp)
+                .padding(16.dp),
         ) {
             LiquidIconButton(
                 onClick = {
@@ -235,11 +189,12 @@ fun SharedTransitionScope.FullScreenImageViewer(
                         onDismiss()
                     }
                 },
-                size = 44.dp
+                size = 44.dp,
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
-                    contentDescription = "Close image viewer"
+                    contentDescription = "Close full screen image",
+                    tint = Color.White,
                 )
             }
         }

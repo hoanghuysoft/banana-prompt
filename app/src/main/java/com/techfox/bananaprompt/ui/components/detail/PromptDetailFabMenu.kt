@@ -103,7 +103,7 @@ fun PromptDetailFabMenu(
             Icon(
                 imageVector = if (expanded) Icons.Filled.Close else Icons.Filled.Edit,
                 contentDescription = if (expanded) "Close menu" else "Open menu",
-                tint = MaterialTheme.colorScheme.onPrimary
+                tint = androidx.compose.ui.graphics.Color.White
             )
         }
     }

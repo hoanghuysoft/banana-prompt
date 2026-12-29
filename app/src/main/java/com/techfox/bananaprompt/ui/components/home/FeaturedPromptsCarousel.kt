@@ -1,25 +1,26 @@
 package com.techfox.bananaprompt.ui.components.home
 
-import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
-import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
-import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.techfox.bananaprompt.data.Prompt
 import com.techfox.bananaprompt.ui.components.PromptCard
-import sv.lib.squircleshape.SquircleShape
-
+import io.github.neoruaa.glasmio.core.IosTypography
+import io.github.neoruaa.glasmio.core.LocalGlassColors
+import io.github.neoruaa.glasmio.core.swipeBackExcluded
 import java.io.File
 
 @Composable
@@ -30,49 +31,52 @@ fun FeaturedPromptsCarousel(
     pinnedPromptIds: Set<String>,
     onPromptClick: (Prompt) -> Unit,
     onPromptLongClick: (Prompt) -> Unit,
-    sharedTransitionScope: SharedTransitionScope?,
-    animatedVisibilityScope: AnimatedVisibilityScope?,
     modifier: Modifier = Modifier,
-    isSharedTransitionEnabled: (Prompt) -> Boolean = { true },
-    imagesDir: File? = null
+    imagesDir: File? = null,
 ) {
     if (prompts.isEmpty()) return
+    val colors = LocalGlassColors.current
 
-    Column(modifier = modifier) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleLarge.copy(
-                fontWeight = FontWeight.Bold
-            )
+            style = IosTypography.title2,
+            fontWeight = FontWeight.Bold,
+            color = colors.content,
+            modifier = Modifier.semantics { heading() },
         )
         Text(
             text = subtitle,
-            style = MaterialTheme.typography.bodyMedium,
+            style = IosTypography.subheadline,
+            color = colors.secondaryContent,
+            modifier = Modifier.padding(bottom = 8.dp),
         )
-        HorizontalMultiBrowseCarousel(
-            state = rememberCarouselState { prompts.size },
+        LazyRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .wrapContentHeight()
-                .padding(vertical = 8.dp),
-            preferredItemWidth = 220.dp,
-            itemSpacing = 8.dp,
-            contentPadding = PaddingValues(horizontal = 0.dp)
-        ) { index ->
-            val prompt = prompts[index]
-            val enableShared = isSharedTransitionEnabled(prompt)
-            PromptCard(
-                prompt = prompt,
-                onClick = { onPromptClick(prompt) },
-                onLongClick = { onPromptLongClick(prompt) },
-                modifier = Modifier
-                    .height(260.dp)
-                    .maskClip(SquircleShape(32.dp)),
-                isPinned = { pinnedPromptIds.contains(prompt.id) },
-                sharedTransitionScope = if (enableShared) sharedTransitionScope else null,
-                animatedVisibilityScope = if (enableShared) animatedVisibilityScope else null,
-                imagesDir = imagesDir
-            )
+                .swipeBackExcluded(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(end = 4.dp),
+        ) {
+            items(
+                items = prompts,
+                key = { it.id },
+                contentType = { "featured_prompt_card" },
+            ) { prompt ->
+                PromptCard(
+                    prompt = prompt,
+                    onClick = { onPromptClick(prompt) },
+                    onLongClick = { onPromptLongClick(prompt) },
+                    isPinned = { pinnedPromptIds.contains(prompt.id) },
+                    imagesDir = imagesDir,
+                    modifier = Modifier
+                        .width(236.dp)
+                        .height(256.dp),
+                )
+            }
         }
     }
 }

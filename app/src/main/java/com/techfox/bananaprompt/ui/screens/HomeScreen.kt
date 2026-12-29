@@ -1,81 +1,97 @@
 package com.techfox.bananaprompt.ui.screens
 
-import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionScope
+import android.graphics.Shader
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import dev.liquiddroid.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import dev.liquiddroid.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.rounded.Add
 import com.techfox.bananaprompt.R
 import com.techfox.bananaprompt.data.Prompt
 import com.techfox.bananaprompt.ui.components.PromptCard
-import com.techfox.bananaprompt.ui.components.core.EmptyState
-import com.techfox.bananaprompt.ui.components.core.EmptyStateAction
-import com.techfox.bananaprompt.ui.components.core.EmptyStateTone
 import com.techfox.bananaprompt.ui.components.home.FeaturedPromptsCarousel
 import com.techfox.bananaprompt.ui.components.home.PromptPinDialog
 import com.techfox.bananaprompt.ui.components.home.SortDropdown
-import com.techfox.bananaprompt.ui.utils.AdaptiveGridCells
 import com.techfox.bananaprompt.ui.viewmodel.HomeViewModel
+import io.github.neoruaa.glasmio.core.IosCardGroupSpacing
+import io.github.neoruaa.glasmio.core.IosPageHorizontalPadding
+import io.github.neoruaa.glasmio.core.IosTypography
+import io.github.neoruaa.glasmio.core.LocalGlassColors
+import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
+import io.github.neoruaa.glasmio.glass.createAnimatedBlurComposeRenderEffect
+import io.github.neoruaa.glasmio.glass.render.Backdrop
+import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableAction as GlassContentUnavailableAction
+import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableConfiguration as GlassContentUnavailableConfiguration
+import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableView as GlassContentUnavailableView
+import io.github.neoruaa.glasmio.scaffold.GlasmioPageBody as GlassPageBody
+import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalContentPadding as glassHorizontalContentPadding
+import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalEdgeToEdge as glassHorizontalEdgeToEdge
+import io.github.neoruaa.glasmio.scaffold.rememberGlasmioFlingBehavior as rememberGlassFlingBehavior
 import java.io.File
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun HomeScreen(
+    listState: LazyListState,
+    collapseProgress: State<Float>,
+    scrollEdgeProgress: State<Float>,
+    contentPadding: PaddingValues,
+    bottomPadding: Dp,
+    dialogsBackdrop: Backdrop,
     onAddPromptClick: () -> Unit,
     onPromptClick: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    sharedTransitionScope: SharedTransitionScope?,
-    animatedVisibilityScope: AnimatedVisibilityScope?,
-    viewModel: HomeViewModel = viewModel()
+    viewModel: HomeViewModel = viewModel(),
 ) {
     val context = LocalContext.current
     val imagesDir = remember(context) { File(context.filesDir, "images") }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var selectedPromptForPin by remember { mutableStateOf<Prompt?>(null) }
-    val layoutDirection = LocalLayoutDirection.current
-    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val columns = when {
+        screenWidthDp >= 840 -> 4
+        screenWidthDp >= 600 -> 3
+        else -> 2
+    }
+    val colors = LocalGlassColors.current
+    val maxWidth = Modifier.widthIn(max = 640.dp).fillMaxWidth()
 
     PromptPinDialog(
         prompt = selectedPromptForPin,
@@ -87,182 +103,172 @@ fun HomeScreen(
         onDismiss = { selectedPromptForPin = null }
     )
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+    val pagePadding = PaddingValues(
+        start = IosPageHorizontalPadding,
+        end = IosPageHorizontalPadding,
+        top = contentPadding.calculateTopPadding(),
+        bottom = bottomPadding + 24.dp,
+    )
+
+    CompositionLocalProvider(LocalBlurBackdrop provides dialogsBackdrop) {
+        GlassPageBody(
+            contentPadding = pagePadding,
+            scrollBarState = listState,
+            topBarBlurProgress = { scrollEdgeProgress.value },
+        ) { body ->
+            val isAllEmpty = uiState.featuredPrompts.isEmpty() &&
+                uiState.pinnedPrompts.isEmpty() &&
+                uiState.regularPrompts.isEmpty()
+
+            LazyColumn(
+                state = listState,
+                flingBehavior = rememberGlassFlingBehavior(),
+                contentPadding = glassHorizontalContentPadding(body),
+                verticalArrangement = Arrangement.spacedBy(IosCardGroupSpacing),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .glassHorizontalEdgeToEdge()
+                    .consumeWindowInsets(body)
+                    .imePadding(),
+            ) {
+                item(key = "title") {
+                    Row(
+                        modifier = maxWidth
+                            .graphicsLayer {
+                                val p = collapseProgress.value.coerceIn(0f, 1f)
+                                alpha = 1f - p
+                                scaleX = 1f - 0.04f * p
+                                scaleY = scaleX
+                                transformOrigin = TransformOrigin(0f, 0.5f)
+                                val blur = 6.dp.toPx() * p
+                                clip = blur >= 0.5f
+                                renderEffect = if (clip) {
+                                    createAnimatedBlurComposeRenderEffect(blur, Shader.TileMode.CLAMP, size)
+                                } else {
+                                    null
+                                }
+                            }
+                            .offset(y = (-6).dp)
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Image(
                             painter = painterResource(id = R.drawable.google_logo),
-                            contentDescription = "App Logo",
-                            modifier = Modifier.size(28.dp)
+                            contentDescription = null,
+                            modifier = Modifier.size(30.dp),
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(Modifier.width(10.dp))
                         Text(
                             text = "Banana",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
+                            style = IosTypography.largeTitle,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.content,
+                            modifier = Modifier.semantics { heading() },
                         )
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.onBackground
-                )
-            )
-        }
-    ) { innerPadding ->
-        Box(modifier = modifier.fillMaxSize()) {
-            val isAllEmpty = uiState.featuredPrompts.isEmpty() &&
-                    uiState.pinnedPrompts.isEmpty() &&
-                    uiState.regularPrompts.isEmpty()
-
-            if (uiState.isLoading) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                        .padding(16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator()
                 }
-            } else if (isAllEmpty) {
-                EmptyState(
-                    title = "You're new. There is nothing here, yet.",
-                    description = "Get started by adding your first AI banana prompt.",
-                    icon = Icons.Outlined.FolderOpen,
-                    tone = EmptyStateTone.Primary,
-                    modifier = Modifier.padding(innerPadding),
-                    primaryAction = EmptyStateAction(
-                        label = "Add Prompt",
-                        onClick = onAddPromptClick,
-                        icon = Icons.Rounded.Add
-                    )
-                )
-            } else {
-                LazyVerticalGrid(
-                    columns = AdaptiveGridCells(minCellWidth = 185.dp, minColumns = 2),
-                    contentPadding = PaddingValues(
-                        start = innerPadding.calculateStartPadding(layoutDirection) + 16.dp,
-                        end = innerPadding.calculateEndPadding(layoutDirection) + 16.dp,
-                        top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = maxOf(innerPadding.calculateBottomPadding(), navBarBottom + 88.dp)
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    if (uiState.pinnedPrompts.isNotEmpty()) {
-                        item(
-                            key = "pinned_carousel",
-                            span = { GridItemSpan(this.maxLineSpan) },
-                            contentType = "carousel"
+
+                if (uiState.isLoading) {
+                    item(key = "loading") {
+                        Box(
+                            modifier = maxWidth.heightIn(min = 280.dp),
+                            contentAlignment = Alignment.Center,
                         ) {
+                            CircularProgressIndicator(color = colors.accent)
+                        }
+                    }
+                } else if (isAllEmpty) {
+                    item(key = "empty") {
+                        GlassContentUnavailableView(
+                            GlassContentUnavailableConfiguration(
+                                text = "No prompts yet",
+                                secondaryText = "Add your first AI banana prompt to get started.",
+                                systemName = "sparkles",
+                                button = GlassContentUnavailableAction("Add Prompt", onAddPromptClick),
+                            ),
+                            modifier = maxWidth.heightIn(min = 300.dp),
+                        )
+                    }
+                } else {
+                    if (uiState.pinnedPrompts.isNotEmpty()) {
+                        item(key = "pinned_carousel", contentType = "carousel") {
                             FeaturedPromptsCarousel(
                                 title = "Pinned",
                                 subtitle = "Your favorite prompts",
                                 prompts = uiState.pinnedPrompts,
                                 pinnedPromptIds = uiState.pinnedPromptIds,
-                                onPromptClick = { prompt ->
-                                    onPromptClick(prompt.id)
-                                },
-                                onPromptLongClick = { prompt ->
-                                    selectedPromptForPin = prompt
-                                },
-                                sharedTransitionScope = sharedTransitionScope,
-                                animatedVisibilityScope = animatedVisibilityScope,
-                                imagesDir = imagesDir
+                                onPromptClick = { onPromptClick(it.id) },
+                                onPromptLongClick = { selectedPromptForPin = it },
+                                imagesDir = imagesDir,
+                                modifier = maxWidth,
                             )
-                        }
-                        item(
-                            key = "pinned_spacer",
-                            span = { GridItemSpan(this.maxLineSpan) },
-                            contentType = "spacer"
-                        ) {
-                            Spacer(modifier = Modifier.height(8.dp))
                         }
                     }
 
                     if (uiState.featuredPrompts.isNotEmpty()) {
-                        item(
-                            key = "featured_carousel",
-                            span = { GridItemSpan(this.maxLineSpan) },
-                            contentType = "carousel"
-                        ) {
+                        item(key = "featured_carousel", contentType = "carousel") {
                             FeaturedPromptsCarousel(
                                 title = "Featured Prompts",
                                 subtitle = "Most copied prompts",
                                 prompts = uiState.featuredPrompts,
                                 pinnedPromptIds = uiState.pinnedPromptIds,
-                                onPromptClick = { prompt ->
-                                    onPromptClick(prompt.id)
-                                },
-                                onPromptLongClick = { prompt ->
-                                    selectedPromptForPin = prompt
-                                },
-                                sharedTransitionScope = sharedTransitionScope,
-                                animatedVisibilityScope = animatedVisibilityScope,
-                                isSharedTransitionEnabled = { !uiState.pinnedPromptIds.contains(it.id) },
-                                imagesDir = imagesDir
+                                onPromptClick = { onPromptClick(it.id) },
+                                onPromptLongClick = { selectedPromptForPin = it },
+                                imagesDir = imagesDir,
+                                modifier = maxWidth,
                             )
-                        }
-                        item(
-                            key = "featured_spacer",
-                            span = { GridItemSpan(this.maxLineSpan) },
-                            contentType = "spacer"
-                        ) {
-                            Spacer(modifier = Modifier.height(16.dp))
                         }
                     }
 
                     if (uiState.regularPrompts.isNotEmpty()) {
-                        item(
-                            key = "regular_header",
-                            span = { GridItemSpan(this.maxLineSpan) },
-                            contentType = "header"
-                        ) {
+                        item(key = "regular_header", contentType = "header") {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 8.dp, bottom = 4.dp),
+                                modifier = maxWidth.padding(top = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Text(
                                     text = if (uiState.featuredPrompts.isEmpty()) "All Prompts" else "More Prompts",
-                                    style = MaterialTheme.typography.titleLarge.copy(
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    modifier = Modifier.weight(1f)
+                                    style = IosTypography.title2,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.content,
+                                    modifier = Modifier.weight(1f).semantics { heading() },
                                 )
                                 SortDropdown(
                                     selectedOption = uiState.sortOption,
-                                    onOptionSelected = { viewModel.setSortOption(it) }
+                                    onOptionSelected = { viewModel.setSortOption(it) },
                                 )
                             }
                         }
-                    }
 
-                    items(
-                        items = uiState.regularPrompts,
-                        key = { it.id },
-                        contentType = { "prompt_card" }
-                    ) { prompt ->
-                        PromptCard(
-                            prompt = prompt,
-                            onClick = {
-                                onPromptClick(prompt.id)
-                            },
-                            onLongClick = {
-                                selectedPromptForPin = prompt
-                            },
-                            isPinned = { uiState.pinnedPromptIds.contains(prompt.id) },
-                            sharedTransitionScope = sharedTransitionScope,
-                            animatedVisibilityScope = animatedVisibilityScope,
-                            imagesDir = imagesDir,
-                            modifier = Modifier.height(260.dp)
-                        )
+                        val rows = uiState.regularPrompts.chunked(columns)
+                        items(
+                            items = rows,
+                            key = { row -> "row-${row.first().id}" },
+                            contentType = { "prompt_row" },
+                        ) { row ->
+                            Row(
+                                modifier = maxWidth,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                for (prompt in row) {
+                                    key(prompt.id) {
+                                        PromptCard(
+                                            prompt = prompt,
+                                            onClick = { onPromptClick(prompt.id) },
+                                            onLongClick = { selectedPromptForPin = prompt },
+                                            isPinned = { uiState.pinnedPromptIds.contains(prompt.id) },
+                                            imagesDir = imagesDir,
+                                            modifier = Modifier.weight(1f).height(256.dp),
+                                        )
+                                    }
+                                }
+                                if (row.size < columns) {
+                                    Spacer(Modifier.weight((columns - row.size).toFloat()))
+                                }
+                            }
+                        }
                     }
                 }
             }

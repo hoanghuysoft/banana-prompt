@@ -1,17 +1,9 @@
 package com.techfox.bananaprompt.ui.components
 
-import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.BoundsTransform
-import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,7 +12,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -28,11 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -58,22 +45,18 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.techfox.bananaprompt.data.Prompt
 import com.techfox.bananaprompt.data.PromptRepository
-import com.techfox.bananaprompt.navigation.LocalIsDualPane
+import io.github.neoruaa.glasmio.core.LocalGlassColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import sv.lib.squircleshape.SquircleShape
 import java.io.File
-
-private val CardDetailBoundsTransform = BoundsTransform { _, _ ->
-    spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow)
-}
 
 private val CardProgressiveBlurSpec = BlurRadiusSpec.verticalGradient(
     stops = listOf(
         BlurStop(fraction = 0.0f, radius = 0.dp),
         BlurStop(fraction = 0.35f, radius = 0.dp),
         BlurStop(fraction = 0.72f, radius = 6.dp),
-        BlurStop(fraction = 1.0f, radius = 12.dp)
+        BlurStop(fraction = 1.0f, radius = 12.dp),
     )
 )
 
@@ -81,7 +64,6 @@ private val CardProgressiveBlurBlock: BlurScope.() -> Unit = {
     blurRadiusSpec = CardProgressiveBlurSpec
 }
 
-@SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @Composable
 fun PromptCard(
     prompt: Prompt,
@@ -89,36 +71,30 @@ fun PromptCard(
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
     isPinned: () -> Boolean = { false },
-    sharedTransitionScope: SharedTransitionScope? = null,
-    animatedVisibilityScope: AnimatedVisibilityScope? = null,
     imagesDir: File? = null,
-    onCopyClick: (() -> Unit)? = null
+    onCopyClick: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val glassColors = LocalGlassColors.current
 
     val resolvedImagesDir = imagesDir ?: remember(context) { File(context.filesDir, "images") }
     val imageModel = remember(prompt.previewImage, resolvedImagesDir) {
-        if (prompt.previewImage.isNotBlank()) {
-            File(resolvedImagesDir, prompt.previewImage)
-        } else {
-            null
-        }
+        if (prompt.previewImage.isNotBlank()) File(resolvedImagesDir, prompt.previewImage) else null
     }
     val randomImageUrl = remember(prompt.id) {
-        val colorSeed = prompt.id.hashCode()
-        "https://picsum.photos/seed/$colorSeed/400/300"
+        "https://picsum.photos/seed/${prompt.id.hashCode()}/400/300"
     }
 
-    val surfaceContainer = MaterialTheme.colorScheme.surfaceContainer
-    val gradientBrush = remember(surfaceContainer) {
+    val cardColor = glassColors.elevatedBackground
+    val gradientBrush = remember(cardColor) {
         Brush.verticalGradient(
             0.0f to Color.Transparent,
-            0.25f to Color.Transparent,
-            0.55f to surfaceContainer.copy(alpha = 0.35f),
-            0.80f to surfaceContainer.copy(alpha = 0.82f),
-            0.94f to surfaceContainer,
-            1.0f to surfaceContainer
+            0.30f to Color.Transparent,
+            0.60f to cardColor.copy(alpha = 0.38f),
+            0.84f to cardColor.copy(alpha = 0.85f),
+            0.96f to cardColor,
+            1.0f to cardColor,
         )
     }
 
@@ -128,281 +104,172 @@ fun PromptCard(
     }
 
     val hasCustomImage = prompt.previewImage.isNotBlank()
-    val cardShape = remember { SquircleShape(32.dp) }
-    val cardTopShape = remember { SquircleShape(topStart = 32.dp, topEnd = 32.dp) }
-    val isDualPane = LocalIsDualPane.current
-    val activeSharedScope = if (!isDualPane) sharedTransitionScope else null
-    val activeAnimatedScope = if (!isDualPane) animatedVisibilityScope else null
+    val cardShape = remember { SquircleShape(26.dp) }
+    val cardTopShape = remember { SquircleShape(topStart = 26.dp, topEnd = 26.dp) }
 
-    Card(
+    Surface(
         modifier = modifier
+            .clip(cardShape)
             .then(
-                if (activeSharedScope != null && activeAnimatedScope != null) {
-                    with(activeSharedScope) {
-                        Modifier.sharedBounds(
-                            sharedContentState = rememberSharedContentState(key = "container-${prompt.id}"),
-                            animatedVisibilityScope = activeAnimatedScope,
-                            boundsTransform = CardDetailBoundsTransform,
-                            resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillBounds),
-                            clipInOverlayDuringTransition = OverlayClip(cardShape),
-                            zIndexInOverlay = 0f
-                        )
-                    }
+                if (onLongClick != null) {
+                    Modifier.combinedClickable(
+                        onClickLabel = "Open ${prompt.title}",
+                        onClick = onClick,
+                        onLongClick = onLongClick,
+                        onLongClickLabel = if (isPinned()) "Unpin prompt" else "Pin prompt",
+                    )
                 } else {
-                    Modifier
+                    Modifier.clickable(
+                        onClickLabel = "Open ${prompt.title}",
+                        onClick = onClick,
+                    )
                 }
-            )
-                .then(
-                    if (onLongClick != null) {
-                        Modifier.combinedClickable(
-                            onClickLabel = "Open ${prompt.title}",
-                            onClick = onClick,
-                            onLongClick = onLongClick,
-                            onLongClickLabel = if (isPinned()) "Unpin prompt" else "Pin prompt"
-                        )
-                    } else {
-                        Modifier.clickable(
-                            onClickLabel = "Open ${prompt.title}",
-                            onClick = onClick
-                        )
-                    }
-                ),
-            elevation = CardDefaults.cardElevation(
-                defaultElevation = 2.dp
             ),
-            shape = cardShape,
-            colors = CardDefaults.cardColors(
-                containerColor = surfaceContainer
-            )
-        ) {
-            Column {
+        shape = cardShape,
+        color = cardColor,
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1.05f)
+                    .clip(cardTopShape),
+            ) {
+                AsyncImage(
+                    model = if (hasCustomImage) imageModel else randomImageUrl,
+                    contentDescription = if (hasCustomImage) prompt.title else "Random placeholder image",
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(if (hasCustomImage) Modifier.blur(CardProgressiveBlurBlock) else Modifier),
+                    contentScale = ContentScale.Crop,
+                )
+
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .clip(cardTopShape)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .then(
-                                if (activeSharedScope != null && activeAnimatedScope != null) {
-                                    with(activeSharedScope) {
-                                        Modifier.sharedBounds(
-                                            sharedContentState = rememberSharedContentState(key = "image-${prompt.id}"),
-                                            animatedVisibilityScope = activeAnimatedScope,
-                                            boundsTransform = CardDetailBoundsTransform,
-                                            resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(
-                                                ContentScale.FillBounds
-                                            ),
-                                            clipInOverlayDuringTransition = OverlayClip(cardTopShape),
-                                            zIndexInOverlay = 1f
-                                        )
-                                    }
-                                } else {
-                                    Modifier
-                                }
-                            )
-                    ) {
-                        AsyncImage(
-                            model = if (hasCustomImage) imageModel else randomImageUrl,
-                            contentDescription = if (hasCustomImage) prompt.title else "Random placeholder image",
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .then(
-                                    if (hasCustomImage) Modifier.blur(CardProgressiveBlurBlock)
-                                    else Modifier
-                                ),
-                            contentScale = ContentScale.Crop
-                        )
+                        .fillMaxSize()
+                        .background(gradientBrush),
+                )
 
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(gradientBrush)
-                        )
-                    }
-
-                    FilledTonalIconButton(
-                        onClick = {
+                Surface(
+                    shape = CircleShape,
+                    color = Color.Black.copy(alpha = 0.45f),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(10.dp)
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .clickable {
                             if (onCopyClick != null) {
                                 onCopyClick()
                             } else {
-                                val clipboard =
-                                    context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                val clip = ClipData.newPlainText("AI Prompt", prompt.promptText)
-                                clipboard.setPrimaryClip(clip)
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                clipboard.setPrimaryClip(ClipData.newPlainText("AI Prompt", prompt.promptText))
                                 scope.launch(Dispatchers.IO) {
                                     PromptRepository.incrementCopyCount(context, prompt.id)
                                 }
                             }
                         },
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(12.dp),
-                        shapes = IconButtonDefaults.shapes(),
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        ),
-                        content = {
-                            Icon(
-                                imageVector = Icons.Filled.ContentCopy,
-                                contentDescription = "Copy prompt text",
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    )
-
-                    if (isPinned()) {
-                        Surface(
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .padding(12.dp),
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.9f),
-                            shadowElevation = 4.dp
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.PushPin,
-                                contentDescription = "Pinned",
-                                tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                                modifier = Modifier
-                                    .padding(8.dp)
-                                    .size(16.dp)
-                            )
-                        }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Filled.ContentCopy,
+                            contentDescription = "Copy prompt text",
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp),
+                        )
                     }
                 }
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                if (isPinned()) {
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(10.dp),
+                        shape = CircleShape,
+                        color = glassColors.accent.copy(alpha = 0.9f),
                     ) {
-                        Text(
-                            text = prompt.title,
+                        Icon(
+                            imageVector = Icons.Filled.PushPin,
+                            contentDescription = "Pinned",
+                            tint = Color.White,
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .height(25.dp)
-                                .basicMarquee()
-                                .then(
-                                    if (activeSharedScope != null && activeAnimatedScope != null) {
-                                        with(activeSharedScope) {
-                                            Modifier.sharedBounds(
-                                                sharedContentState = rememberSharedContentState(key = "title-${prompt.id}"),
-                                                animatedVisibilityScope = activeAnimatedScope,
-                                                boundsTransform = CardDetailBoundsTransform,
-                                                zIndexInOverlay = 2f
-                                            )
-                                        }
-                                    } else {
-                                        Modifier
-                                    }
-                                ),
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.5.sp
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Clip,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-
-                        Text(
-                            text = prompt.promptText,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                lineHeight = 20.sp
-                            ),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .then(
-                                    if (activeSharedScope != null && activeAnimatedScope != null) {
-                                        with(activeSharedScope) {
-                                            Modifier.sharedBounds(
-                                                sharedContentState = rememberSharedContentState(key = "text-${prompt.id}"),
-                                                animatedVisibilityScope = activeAnimatedScope,
-                                                boundsTransform = CardDetailBoundsTransform,
-                                                zIndexInOverlay = 2f
-                                            )
-                                        }
-                                    } else {
-                                        Modifier
-                                    }
-                                )
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = prompt.model.iconRes),
-                                    contentDescription = prompt.model.displayName,
-                                    tint = Color.Unspecified,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = prompt.model.displayName,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.Medium
-                                    ),
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
-                        }
-
-                        Text(
-                            text = "$wordCount words",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                .padding(7.dp)
+                                .size(14.dp),
                         )
                     }
                 }
             }
-        }
-}
 
-@SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
-@Composable
-fun PromptCard(
-    prompt: Prompt,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    onLongClick: (() -> Unit)? = null,
-    isPinned: Boolean,
-    sharedTransitionScope: SharedTransitionScope? = null,
-    animatedVisibilityScope: AnimatedVisibilityScope? = null,
-    imagesDir: File? = null,
-    onCopyClick: (() -> Unit)? = null
-) = PromptCard(
-    prompt = prompt,
-    onClick = onClick,
-    modifier = modifier,
-    onLongClick = onLongClick,
-    isPinned = { isPinned },
-    sharedTransitionScope = sharedTransitionScope,
-    animatedVisibilityScope = animatedVisibilityScope,
-    imagesDir = imagesDir,
-    onCopyClick = onCopyClick
-)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(0.95f)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = prompt.title,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = (-0.1).sp,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = glassColors.content,
+                    )
+
+                    Text(
+                        text = prompt.promptText,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            lineHeight = 17.sp,
+                        ),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        color = glassColors.secondaryContent,
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = glassColors.content.copy(alpha = if (glassColors.isDark) 0.10f else 0.06f),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Icon(
+                                painter = painterResource(id = prompt.model.iconRes),
+                                contentDescription = prompt.model.displayName,
+                                tint = Color.Unspecified,
+                                modifier = Modifier.size(13.dp),
+                            )
+                            Text(
+                                text = prompt.model.displayName,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                color = glassColors.content,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "$wordCount words",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = glassColors.secondaryContent,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}

@@ -65,14 +65,8 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.zoomable.image.coil3)
     implementation(libs.google.genai)
-    implementation(liquiddroid.compose) {
-        // glasmio-scaffold transitively pulls miuix-navigation3-ui-android which
-        // duplicates androidx.navigation3.* classes from androidx.navigation3:navigation3-ui.
-        exclude(group = "top.yukonga.miuix.kmp", module = "miuix-navigation3-ui")
-        exclude(group = "top.yukonga.miuix.kmp", module = "miuix-navigation3-ui-android")
-    }
+    implementation(liquiddroid.compose)
     implementation(libs.androidx.navigation3.runtime)
-    implementation(libs.androidx.navigation3.ui)
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.coil.compose)
