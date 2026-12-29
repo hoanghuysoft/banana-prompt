@@ -12,13 +12,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import dev.liquiddroid.compose.LiquidButton
+import dev.liquiddroid.compose.material3.Button
+import dev.liquiddroid.liquid.ButtonStyle
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -100,10 +100,10 @@ fun IngredientDetailBottomSheet(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                OutlinedButton(
+                LiquidButton(
                     onClick = onDeleteClick,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                    style = ButtonStyle.Destructive,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(imageVector = Icons.Filled.Delete, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))

@@ -13,13 +13,11 @@ import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
+import dev.liquiddroid.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import dev.liquiddroid.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -80,20 +78,12 @@ fun PromptDetailTopBar(
             )
         },
         navigationIcon = {
-            FilledTonalIconButton(
-                onClick = onBackClick,
-                shapes = IconButtonDefaults.shapes(),
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = MaterialTheme.colorScheme.onSurface
-                ),
-                content = {
-                    Icon(
-                        imageVector = if (isDualPane) Icons.Rounded.Close else Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = if (isDualPane) "Close detail" else "Back"
-                    )
-                }
-            )
+            IconButton(onClick = onBackClick) {
+                Icon(
+                    imageVector = if (isDualPane) Icons.Rounded.Close else Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = if (isDualPane) "Close detail" else "Back"
+                )
+            }
         },
         modifier = modifier.statusBarsPadding(),
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),

@@ -5,14 +5,19 @@ import java.io.File
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LargeTopAppBar
+import dev.liquiddroid.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import dev.liquiddroid.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -25,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,6 +59,8 @@ fun IngredientScreen(
     val context = LocalContext.current
     val ingredientsDir = remember(context) { File(context.filesDir, "ingredients") }
     val ingredients by viewModel.ingredients.collectAsStateWithLifecycle()
+    val layoutDirection = LocalLayoutDirection.current
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     var showAddDialog by remember { mutableStateOf(false) }
     var selectedIngredient by remember { mutableStateOf<Ingredient?>(null) }
@@ -90,9 +98,7 @@ fun IngredientScreen(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
     ) { innerPadding ->
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
+            modifier = Modifier.fillMaxSize()
         ) {
             if (ingredients.isEmpty()) {
                 EmptyState(
@@ -100,6 +106,7 @@ fun IngredientScreen(
                     description = "Add character faces, reference images or ingredients to use in your prompts.",
                     icon = Icons.Outlined.PermMedia,
                     tone = EmptyStateTone.Primary,
+                    modifier = Modifier.padding(innerPadding),
                     primaryAction = EmptyStateAction(
                         label = "Add Ingredient",
                         onClick = { showAddDialog = true },
@@ -110,10 +117,10 @@ fun IngredientScreen(
                 LazyVerticalGrid(
                     columns = AdaptiveGridCells(minCellWidth = 115.dp, minColumns = 3),
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = 16.dp,
-                        bottom = 80.dp
+                        start = innerPadding.calculateStartPadding(layoutDirection) + 16.dp,
+                        end = innerPadding.calculateEndPadding(layoutDirection) + 16.dp,
+                        top = innerPadding.calculateTopPadding() + 16.dp,
+                        bottom = maxOf(innerPadding.calculateBottomPadding(), navBarBottom + 88.dp)
                     ),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),

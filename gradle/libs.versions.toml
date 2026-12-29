@@ -1,7 +1,5 @@
 [versions]
 agp = "9.5.3"
-backdrop = "2.0.1"
-kyantShapes = "1.2.1"
 coilCompose = "3.6.3"
 faceDetection = "16.1.7"
 googleGenai = "2.6.0"
@@ -29,8 +27,6 @@ androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = 
 androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "nav3Core" }
 androidx-navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "nav3Core" }
 androidx-lifecycle-viewmodel-navigation3 = { module = "androidx.lifecycle:lifecycle-viewmodel-navigation3", version.ref = "lifecycleRuntimeKtx" }
-backdrop = { module = "io.github.kyant0:backdrop", version.ref = "backdrop" }
-kyant-shapes = { module = "io.github.kyant0:shapes", version.ref = "kyantShapes" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coilCompose" }
 coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coilCompose" }
 face-detection = { module = "com.google.mlkit:face-detection", version.ref = "faceDetection" }

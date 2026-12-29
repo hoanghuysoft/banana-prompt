@@ -1,33 +1,25 @@
 package com.techfox.bananaprompt.ui.components.core
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateIntAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.liquiddroid.compose.GlassButtonSize
+import dev.liquiddroid.compose.LiquidButton
+import dev.liquiddroid.compose.LiquidIconButton
+import dev.liquiddroid.liquid.ButtonStyle
 
 @Composable
 fun ExpressiveIconButton(
@@ -39,31 +31,21 @@ fun ExpressiveIconButton(
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     size: Dp = 44.dp
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val cornerPercent by animateIntAsState(
-        targetValue = if (isPressed) 15 else 50,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "corner"
-    )
-
-    Surface(
+    val prominent = containerColor == MaterialTheme.colorScheme.primary
+    LiquidIconButton(
         onClick = onClick,
-        modifier = modifier.size(size),
-        shape = RoundedCornerShape(cornerPercent),
-        color = containerColor,
-        contentColor = contentColor,
-        interactionSource = interactionSource
+        modifier = modifier,
+        size = size,
+        prominent = prominent
     ) {
-        Box(contentAlignment = Alignment.Center) {
+        val tint = if (prominent) MaterialTheme.colorScheme.onPrimary else contentColor
+        CompositionLocalProvider(LocalContentColor provides tint) {
             Icon(icon, contentDescription = contentDescription)
         }
     }
 }
 
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun ExpressiveButton(
     onClick: () -> Unit,
@@ -76,31 +58,24 @@ fun ExpressiveButton(
     height: Dp = 44.dp,
     contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val cornerPercent by animateIntAsState(
-        targetValue = if (isPressed) 15 else 50,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "corner"
-    )
-
-    Surface(
+    val style = when (containerColor) {
+        MaterialTheme.colorScheme.errorContainer -> ButtonStyle.Destructive
+        MaterialTheme.colorScheme.surfaceContainerHigh -> ButtonStyle.Regular
+        else -> ButtonStyle.Prominent
+    }
+    LiquidButton(
         onClick = onClick,
-        enabled = enabled,
         modifier = modifier.height(height),
-        shape = RoundedCornerShape(cornerPercent),
-        color = if (enabled) containerColor else containerColor.copy(alpha = 0.38f),
-        contentColor = if (enabled) contentColor else contentColor.copy(alpha = 0.38f),
-        interactionSource = interactionSource
+        style = style,
+        size = GlassButtonSize.Medium,
+        enabled = enabled
     ) {
-        Row(
-            modifier = Modifier.padding(contentPadding),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
+        val tint = if (style == ButtonStyle.Prominent) {
+            MaterialTheme.colorScheme.onPrimary
+        } else {
+            LocalContentColor.current
+        }
+        CompositionLocalProvider(LocalContentColor provides tint) {
             if (icon != null) {
                 Icon(
                     imageVector = icon,
