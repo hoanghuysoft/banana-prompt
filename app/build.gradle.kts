@@ -16,8 +16,8 @@ android {
         applicationId = "com.techfox.bananaprompt"
         minSdk = 35
         targetSdk = 37
-        versionCode = 8
-        versionName = "202606.1"
+        versionCode = 126
+        versionName = "202607.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -67,7 +67,9 @@ dependencies {
     implementation(libs.google.genai)
     implementation(libs.backdrop)
     implementation(libs.kyant.shapes)
-    implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.navigation3.runtime)
+    implementation(libs.androidx.navigation3.ui)
+    implementation(libs.androidx.lifecycle.viewmodel.navigation3)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)

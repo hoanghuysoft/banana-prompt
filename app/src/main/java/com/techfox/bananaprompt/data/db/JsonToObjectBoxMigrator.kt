@@ -12,6 +12,7 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.time.LocalDateTime
 import java.time.ZoneId
+import androidx.core.content.edit
 
 /**
  * Automatically migrates existing user data from JSON files (prompts.json, pinned_prompts.json, ingredients.json)
@@ -45,7 +46,7 @@ object JsonToObjectBoxMigrator {
         val hasAnyFile = promptFile.exists() || pinnedFile.exists() || ingredientFile.exists()
 
         if (!hasAnyFile) {
-            prefs.edit().putBoolean(KEY_MIGRATED, true).apply()
+            prefs.edit { putBoolean(KEY_MIGRATED, true) }
             return
         }
 
@@ -55,7 +56,7 @@ object JsonToObjectBoxMigrator {
                 migrateIngredients(context, boxStore, ingredientFile)
             }
 
-            prefs.edit().putBoolean(KEY_MIGRATED, true).apply()
+            prefs.edit { putBoolean(KEY_MIGRATED, true) }
             Log.i(TAG, "Successfully migrated JSON storage to ObjectBox.")
         } catch (e: Exception) {
             Log.e(TAG, "Error migrating JSON storage to ObjectBox", e)

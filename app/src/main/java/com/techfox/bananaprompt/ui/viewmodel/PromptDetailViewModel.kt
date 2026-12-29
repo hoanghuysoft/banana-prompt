@@ -44,6 +44,27 @@ class PromptDetailViewModel(application: Application) : AndroidViewModel(applica
 
     private var currentPromptId: String? = null
 
+    fun primePrompt(promptId: String?) {
+        if (promptId == null) return
+        if (currentPromptId == promptId && _uiState.value.prompt != null) {
+            return
+        }
+        val cached = runCatching {
+            PromptRepository.getPromptById(getApplication(), promptId)
+        }.getOrNull()
+        if (cached != null) {
+            _uiState.update {
+                it.copy(
+                    prompt = cached,
+                    isLoading = false,
+                    imageAlignment = cached.backgroundAlignmentY?.let { y -> BiasAlignment(0f, y) }
+                        ?: Alignment.Center,
+                    imageContentScale = ContentScale.Crop
+                )
+            }
+        }
+    }
+
     fun loadPrompt(promptId: String?) {
         if (promptId == null) {
             _uiState.update { it.copy(isLoading = false, prompt = null) }
@@ -56,7 +77,9 @@ class PromptDetailViewModel(application: Application) : AndroidViewModel(applica
 
         viewModelScope.launch {
             val context = getApplication<Application>()
-            PromptRepository.incrementOpenCount(context, promptId)
+            withContext(Dispatchers.IO) {
+                PromptRepository.incrementOpenCount(context, promptId)
+            }
 
             PromptRepository.observePromptById(context, promptId).collect { loadedPrompt ->
                 _uiState.update {

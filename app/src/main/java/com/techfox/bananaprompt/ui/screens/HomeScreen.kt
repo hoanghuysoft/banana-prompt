@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -39,13 +38,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavController
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.rounded.Add
 import com.techfox.bananaprompt.R
 import com.techfox.bananaprompt.data.Prompt
-import com.techfox.bananaprompt.navigation.Screen
 import com.techfox.bananaprompt.ui.components.PromptCard
 import com.techfox.bananaprompt.ui.components.core.EmptyState
 import com.techfox.bananaprompt.ui.components.core.EmptyStateAction
@@ -53,16 +50,18 @@ import com.techfox.bananaprompt.ui.components.core.EmptyStateTone
 import com.techfox.bananaprompt.ui.components.home.FeaturedPromptsCarousel
 import com.techfox.bananaprompt.ui.components.home.PromptPinDialog
 import com.techfox.bananaprompt.ui.components.home.SortDropdown
+import com.techfox.bananaprompt.ui.utils.AdaptiveGridCells
 import com.techfox.bananaprompt.ui.viewmodel.HomeViewModel
 import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun HomeScreen(
-    navController: NavController,
+    onAddPromptClick: () -> Unit,
+    onPromptClick: (String) -> Unit,
     modifier: Modifier = Modifier,
-    sharedTransitionScope: SharedTransitionScope,
-    animatedVisibilityScope: AnimatedVisibilityScope,
+    sharedTransitionScope: SharedTransitionScope?,
+    animatedVisibilityScope: AnimatedVisibilityScope?,
     viewModel: HomeViewModel = viewModel()
 ) {
     val context = LocalContext.current
@@ -125,13 +124,13 @@ fun HomeScreen(
                     tone = EmptyStateTone.Primary,
                     primaryAction = EmptyStateAction(
                         label = "Add Prompt",
-                        onClick = { navController.navigate(Screen.AddPrompt.route) },
+                        onClick = onAddPromptClick,
                         icon = Icons.Rounded.Add
                     )
                 )
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
+                    columns = AdaptiveGridCells(minCellWidth = 185.dp, minColumns = 2),
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
@@ -154,7 +153,7 @@ fun HomeScreen(
                                 prompts = uiState.pinnedPrompts,
                                 pinnedPromptIds = uiState.pinnedPromptIds,
                                 onPromptClick = { prompt ->
-                                    navController.navigate(Screen.PromptDetail.createRoute(prompt.id))
+                                    onPromptClick(prompt.id)
                                 },
                                 onPromptLongClick = { prompt ->
                                     selectedPromptForPin = prompt
@@ -185,13 +184,14 @@ fun HomeScreen(
                                 prompts = uiState.featuredPrompts,
                                 pinnedPromptIds = uiState.pinnedPromptIds,
                                 onPromptClick = { prompt ->
-                                    navController.navigate(Screen.PromptDetail.createRoute(prompt.id))
+                                    onPromptClick(prompt.id)
                                 },
                                 onPromptLongClick = { prompt ->
                                     selectedPromptForPin = prompt
                                 },
                                 sharedTransitionScope = sharedTransitionScope,
                                 animatedVisibilityScope = animatedVisibilityScope,
+                                isSharedTransitionEnabled = { !uiState.pinnedPromptIds.contains(it.id) },
                                 imagesDir = imagesDir
                             )
                         }
@@ -240,7 +240,7 @@ fun HomeScreen(
                         PromptCard(
                             prompt = prompt,
                             onClick = {
-                                navController.navigate(Screen.PromptDetail.createRoute(prompt.id))
+                                onPromptClick(prompt.id)
                             },
                             onLongClick = {
                                 selectedPromptForPin = prompt

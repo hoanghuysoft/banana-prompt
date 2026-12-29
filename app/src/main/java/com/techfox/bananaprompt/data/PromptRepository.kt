@@ -4,15 +4,12 @@ package com.techfox.bananaprompt.data
 
 import android.content.Context
 import com.techfox.bananaprompt.data.db.AppDatabase
-import com.techfox.bananaprompt.data.db.PromptEntity
 import com.techfox.bananaprompt.data.db.PromptEntity_
 import com.techfox.bananaprompt.data.db.toEntity
 import com.techfox.bananaprompt.data.db.toPrompt
 import io.objectbox.kotlin.toFlow
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -130,7 +127,7 @@ object PromptRepository {
         val existing = box.query(PromptEntity_.uuid.equal(updatedPrompt.id)).build().findFirst()
         if (existing != null) {
             existing.title = updatedPrompt.title
-            existing.model = updatedPrompt.model.name
+            existing.model = updatedPrompt.model.id
             existing.promptText = updatedPrompt.promptText
             existing.previewImage = updatedPrompt.previewImage
             existing.ingredientImage = updatedPrompt.ingredientImage

@@ -1,7 +1,10 @@
 package com.techfox.bananaprompt.ui.components.detail
 
 import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
@@ -9,6 +12,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -24,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import com.techfox.bananaprompt.data.Prompt
+import com.techfox.bananaprompt.navigation.LocalIsDualPane
 
 @Composable
 fun PromptDetailTopBar(
@@ -33,31 +38,46 @@ fun PromptDetailTopBar(
     onBackClick: () -> Unit,
     onShowIngredientClick: () -> Unit,
     onToggleContentImage: () -> Unit,
-    sharedTransitionScope: SharedTransitionScope,
-    animatedVisibilityScope: AnimatedVisibilityScope,
+    sharedTransitionScope: SharedTransitionScope?,
+    animatedVisibilityScope: AnimatedVisibilityScope?,
     modifier: Modifier = Modifier
 ) {
+    val isDualPane = LocalIsDualPane.current
+    val activeSharedScope = if (!isDualPane) sharedTransitionScope else null
+    val activeAnimatedScope = if (!isDualPane) animatedVisibilityScope else null
     TopAppBar(
         title = {
-            with(sharedTransitionScope) {
-                Text(
-                    text = prompt?.title ?: "Prompt Detail",
-                    modifier = Modifier
-                        .basicMarquee()
-                        .sharedBounds(
-                            sharedContentState = rememberSharedContentState(
-                                key = "title-${promptId ?: ""}"
-                            ),
-                            animatedVisibilityScope = animatedVisibilityScope
-                        ),
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.5.sp
+            Text(
+                text = prompt?.title ?: "Prompt Detail",
+                modifier = Modifier
+                    .basicMarquee()
+                    .then(
+                        if (activeSharedScope != null && activeAnimatedScope != null) {
+                            with(activeSharedScope) {
+                                Modifier
+                                    .sharedBounds(
+                                        sharedContentState = rememberSharedContentState(
+                                            key = "title-${promptId ?: ""}"
+                                        ),
+                                        animatedVisibilityScope = activeAnimatedScope,
+                                        boundsTransform = BoundsTransform { _, _ ->
+                                            spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow)
+                                        },
+                                        zIndexInOverlay = 2f
+                                    )
+                                    .skipToLookaheadSize()
+                            }
+                        } else {
+                            Modifier
+                        }
                     ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Clip,
-                )
-            }
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.5.sp
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Clip,
+            )
         },
         navigationIcon = {
             FilledTonalIconButton(
@@ -69,8 +89,8 @@ fun PromptDetailTopBar(
                 ),
                 content = {
                     Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back"
+                        imageVector = if (isDualPane) Icons.Rounded.Close else Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = if (isDualPane) "Close detail" else "Back"
                     )
                 }
             )

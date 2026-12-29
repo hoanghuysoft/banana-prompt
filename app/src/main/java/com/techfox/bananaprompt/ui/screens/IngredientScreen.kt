@@ -2,15 +2,11 @@ package com.techfox.bananaprompt.ui.screens
 
 import android.widget.Toast
 import java.io.File
-import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -21,7 +17,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,11 +30,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavController
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PermMedia
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.runtime.collectAsState
 import com.techfox.bananaprompt.data.Ingredient
 import com.techfox.bananaprompt.ui.components.core.EmptyState
 import com.techfox.bananaprompt.ui.components.core.EmptyStateAction
@@ -47,14 +40,14 @@ import com.techfox.bananaprompt.ui.components.core.EmptyStateTone
 import com.techfox.bananaprompt.ui.components.ingredient.AddIngredientDialog
 import com.techfox.bananaprompt.ui.components.ingredient.IngredientCard
 import com.techfox.bananaprompt.ui.components.ingredient.IngredientDetailBottomSheet
+import com.techfox.bananaprompt.ui.utils.AdaptiveGridCells
 import com.techfox.bananaprompt.ui.viewmodel.IngredientViewModel
+import kotlinx.coroutines.flow.SharedFlow
 
-@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IngredientScreen(
-    navController: NavController,
-    sharedTransitionScope: SharedTransitionScope,
-    animatedVisibilityScope: AnimatedVisibilityScope,
+    addIngredientEvents: SharedFlow<Unit>,
     viewModel: IngredientViewModel = viewModel()
 ) {
     val context = LocalContext.current
@@ -64,13 +57,9 @@ fun IngredientScreen(
     var showAddDialog by remember { mutableStateOf(false) }
     var selectedIngredient by remember { mutableStateOf<Ingredient?>(null) }
 
-    val savedStateHandle = navController.currentBackStackEntry?.savedStateHandle
-    val shouldShowAdd by savedStateHandle?.getStateFlow("showAddIngredient", false)?.collectAsState(initial = false) ?: remember { mutableStateOf(false) }
-
-    LaunchedEffect(shouldShowAdd) {
-        if (shouldShowAdd) {
+    LaunchedEffect(addIngredientEvents) {
+        addIngredientEvents.collect {
             showAddDialog = true
-            savedStateHandle?.set("showAddIngredient", false)
         }
     }
 
@@ -119,7 +108,7 @@ fun IngredientScreen(
                 )
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(3),
+                    columns = AdaptiveGridCells(minCellWidth = 115.dp, minColumns = 3),
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,

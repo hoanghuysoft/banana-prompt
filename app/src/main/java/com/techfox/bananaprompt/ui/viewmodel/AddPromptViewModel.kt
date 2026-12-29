@@ -22,6 +22,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -36,7 +38,7 @@ data class AddPromptUiState(
     val isEditMode: Boolean = false,
     val originalPrompt: Prompt? = null,
     val title: String = "",
-    val selectedModel: PromptModel = PromptModel.GEMINI,
+    val selectedModel: PromptModel = PromptModel.DEFAULT,
     val promptText: String = "",
     val selectedImageUri: Uri? = null,
     val initialLocalImageFilename: String? = null,
@@ -45,6 +47,7 @@ data class AddPromptUiState(
     val initialLocalIngredientImageFilename: String? = null,
     val ingredientImageWasCleared: Boolean = false,
     val isLoading: Boolean = false,
+    val isSaving: Boolean = false,
     val isGeneratingTitle: Boolean = false,
     val titleTouched: Boolean = false,
     val promptTextTouched: Boolean = false
@@ -69,8 +72,29 @@ data class AddPromptUiState(
             }
         }
 
+    val hasUnsavedChanges: Boolean
+        get() = if (!isEditMode) {
+            title.isNotBlank() ||
+                promptText.isNotBlank() ||
+                selectedImageUri != null ||
+                selectedIngredientImageUri != null ||
+                selectedModel != PromptModel.DEFAULT
+        } else {
+            val orig = originalPrompt
+            if (orig == null) false
+            else {
+                title != orig.title ||
+                    promptText != orig.promptText ||
+                    selectedModel != orig.model ||
+                    selectedImageUri != null ||
+                    imageWasCleared ||
+                    selectedIngredientImageUri != null ||
+                    ingredientImageWasCleared
+            }
+        }
+
     val isSaveEnabled: Boolean
-        get() = title.isNotBlank() && promptText.isNotBlank() && (!isEditMode || originalPrompt != null)
+        get() = !isSaving && title.isNotBlank() && promptText.isNotBlank() && (!isEditMode || originalPrompt != null)
 }
 
 class AddPromptViewModel(application: Application) : AndroidViewModel(application) {
@@ -214,8 +238,25 @@ Act as an expert "Prompt Namer" for AI art. Your task is to distill the essence 
         }
     }
 
+    fun formatJsonPrompt() {
+        val raw = _uiState.value.promptText
+        if (raw.isBlank()) return
+        try {
+            val prettyJson = Json { prettyPrint = true }
+            val jsonElement = Json.decodeFromString<JsonElement>(raw)
+            val formatted = prettyJson.encodeToString(JsonElement.serializer(), jsonElement)
+            _uiState.update { it.copy(promptText = formatted, promptTextTouched = true) }
+            viewModelScope.launch {
+                _toastEvent.emit("JSON formatted!")
+            }
+        } catch (_: Exception) {
+            // Ignore non-JSON text
+        }
+    }
+
     fun savePrompt(onSuccess: () -> Unit) {
         val state = _uiState.value
+        if (state.isSaving) return
         if (!state.isSaveEnabled) {
             _uiState.update { it.copy(titleTouched = true, promptTextTouched = true) }
             viewModelScope.launch {
@@ -224,6 +265,7 @@ Act as an expert "Prompt Namer" for AI art. Your task is to distill the essence 
             return
         }
 
+        _uiState.update { it.copy(isSaving = true) }
         viewModelScope.launch(Dispatchers.IO) {
             val context = getApplication<Application>()
             try {
@@ -331,6 +373,8 @@ Act as an expert "Prompt Namer" for AI art. Your task is to distill the essence 
                 withContext(Dispatchers.Main) {
                     _toastEvent.emit("Error saving banana: ${e.localizedMessage}")
                 }
+            } finally {
+                _uiState.update { it.copy(isSaving = false) }
             }
         }
     }

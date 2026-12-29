@@ -1,36 +1,20 @@
 package com.techfox.bananaprompt.navigation
 
+import androidx.navigation3.runtime.NavKey
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import java.net.URLEncoder
+import kotlinx.serialization.Serializable
 
-sealed class AppRoute {
-    object Home : AppRoute()
-    object Search : AppRoute()
-    object Ingredient : AppRoute()
-    object Settings : AppRoute()
-    object AddPrompt : AppRoute()
-    data class PromptDetail(val promptId: String) : AppRoute()
-    data class EditPrompt(val promptId: String) : AppRoute()
-}
-
-fun AppRoute.toRouteString(): String {
-    return when (this) {
-        is AppRoute.Home -> "home"
-        is AppRoute.Search -> "search"
-        is AppRoute.Ingredient -> "ingredient"
-        is AppRoute.Settings -> "settings"
-        is AppRoute.AddPrompt -> "add_prompt"
-        is AppRoute.PromptDetail -> {
-            val encodedId = URLEncoder.encode(promptId, "UTF-8")
-            "prompt_detail/$encodedId"
-        }
-        is AppRoute.EditPrompt -> {
-            val encodedId = URLEncoder.encode(promptId, "UTF-8")
-            "edit_prompt/$encodedId"
-        }
-    }
+@Serializable
+sealed interface AppRoute : NavKey {
+    @Serializable data object Home : AppRoute
+    @Serializable data object Search : AppRoute
+    @Serializable data object Ingredient : AppRoute
+    @Serializable data object Settings : AppRoute
+    @Serializable data object AddPrompt : AppRoute
+    @Serializable data class PromptDetail(val promptId: String) : AppRoute
+    @Serializable data class EditPrompt(val promptId: String) : AppRoute
 }
 
 sealed class NavigationEvent {

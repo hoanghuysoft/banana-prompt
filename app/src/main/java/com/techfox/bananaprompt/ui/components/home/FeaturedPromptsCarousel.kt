@@ -30,9 +30,10 @@ fun FeaturedPromptsCarousel(
     pinnedPromptIds: Set<String>,
     onPromptClick: (Prompt) -> Unit,
     onPromptLongClick: (Prompt) -> Unit,
-    sharedTransitionScope: SharedTransitionScope,
-    animatedVisibilityScope: AnimatedVisibilityScope,
+    sharedTransitionScope: SharedTransitionScope?,
+    animatedVisibilityScope: AnimatedVisibilityScope?,
     modifier: Modifier = Modifier,
+    isSharedTransitionEnabled: (Prompt) -> Boolean = { true },
     imagesDir: File? = null
 ) {
     if (prompts.isEmpty()) return
@@ -59,6 +60,7 @@ fun FeaturedPromptsCarousel(
             contentPadding = PaddingValues(horizontal = 0.dp)
         ) { index ->
             val prompt = prompts[index]
+            val enableShared = isSharedTransitionEnabled(prompt)
             PromptCard(
                 prompt = prompt,
                 onClick = { onPromptClick(prompt) },
@@ -67,8 +69,8 @@ fun FeaturedPromptsCarousel(
                     .height(260.dp)
                     .maskClip(SquircleShape(32.dp)),
                 isPinned = { pinnedPromptIds.contains(prompt.id) },
-                sharedTransitionScope = sharedTransitionScope,
-                animatedVisibilityScope = animatedVisibilityScope,
+                sharedTransitionScope = if (enableShared) sharedTransitionScope else null,
+                animatedVisibilityScope = if (enableShared) animatedVisibilityScope else null,
                 imagesDir = imagesDir
             )
         }

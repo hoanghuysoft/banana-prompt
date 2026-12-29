@@ -3,9 +3,12 @@ package com.techfox.bananaprompt.ui.viewmodel
 import android.app.Application
 import android.content.Context
 import android.net.Uri
+import androidx.compose.runtime.Immutable
 import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.genai.Client
+import com.google.genai.types.ListModelsConfig
 import com.techfox.bananaprompt.data.Ingredient
 import com.techfox.bananaprompt.data.IngredientRepository
 import com.techfox.bananaprompt.data.Prompt
@@ -32,9 +35,19 @@ private const val PREFS_NAME = "BananaPromptPrefs"
 private const val KEY_GEMINI_API_KEY = "gemini_api_key"
 private const val KEY_GEMINI_MODEL_NAME = "gemini_model_name"
 
+@Immutable
+data class GeminiModelOption(
+    val id: String,
+    val displayName: String,
+    val description: String = ""
+)
+
 data class SettingsUiState(
     val geminiApiKey: String = "",
     val geminiModelName: String = "gemini-1.5-flash",
+    val availableModels: List<GeminiModelOption> = emptyList(),
+    val isFetchingModels: Boolean = false,
+    val modelFetchError: String? = null,
     val isExporting: Boolean = false,
     val isImporting: Boolean = false,
     val showZipImportConfirmDialog: Boolean = false,
@@ -75,6 +88,85 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun setGeminiModelName(modelName: String) {
         sharedPreferences.edit { putString(KEY_GEMINI_MODEL_NAME, modelName) }
         _uiState.update { it.copy(geminiModelName = modelName) }
+    }
+
+    fun saveGeminiSettings(apiKey: String, modelName: String) {
+        val cleanedKey = apiKey.trim()
+        val cleanedModel = modelName.trim().ifBlank { "gemini-1.5-flash" }
+        sharedPreferences.edit {
+            putString(KEY_GEMINI_API_KEY, cleanedKey)
+            putString(KEY_GEMINI_MODEL_NAME, cleanedModel)
+        }
+        _uiState.update {
+            it.copy(
+                geminiApiKey = cleanedKey,
+                geminiModelName = cleanedModel
+            )
+        }
+        viewModelScope.launch {
+            _toastEvent.emit("Gemini settings saved")
+        }
+    }
+
+    fun fetchAvailableModels(apiKeyOverride: String? = null) {
+        val key = (apiKeyOverride ?: _uiState.value.geminiApiKey).trim()
+        if (key.isBlank()) {
+            _uiState.update {
+                it.copy(modelFetchError = "Enter an API key first to fetch models.")
+            }
+            return
+        }
+
+        _uiState.update { it.copy(isFetchingModels = true, modelFetchError = null) }
+        viewModelScope.launch(Dispatchers.IO) {
+            var client: Client? = null
+            try {
+                client = Client.builder().apiKey(key).build()
+                val pager = client.models.list(ListModelsConfig.builder().pageSize(100).build())
+                val options = mutableListOf<GeminiModelOption>()
+                for (model in pager) {
+                    val id = model.name().orElse("").removePrefix("models/").trim()
+                    val actions = model.supportedActions().orElse(emptyList())
+                    if (id.isNotBlank() && (actions.isEmpty() || actions.any { it.equals("generateContent", ignoreCase = true) })) {
+                        val displayName = model.displayName().orElse(id).ifBlank { id }
+                        val description = model.description().orElse("")
+                        options.add(
+                            GeminiModelOption(
+                                id = id,
+                                displayName = displayName,
+                                description = description
+                            )
+                        )
+                    }
+                }
+                val sorted = options
+                    .distinctBy { it.id }
+                    .sortedWith(
+                        compareByDescending<GeminiModelOption> { it.id.startsWith("gemini", ignoreCase = true) }
+                            .thenByDescending { it.id }
+                    )
+
+                _uiState.update {
+                    it.copy(
+                        availableModels = sorted,
+                        isFetchingModels = false,
+                        modelFetchError = if (sorted.isEmpty()) "No compatible models found." else null
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isFetchingModels = false,
+                        modelFetchError = e.localizedMessage ?: "Failed to fetch models"
+                    )
+                }
+            } finally {
+                try {
+                    client?.close()
+                } catch (_: Exception) {
+                }
+            }
+        }
     }
 
     fun prepareZipImport(uri: Uri) {

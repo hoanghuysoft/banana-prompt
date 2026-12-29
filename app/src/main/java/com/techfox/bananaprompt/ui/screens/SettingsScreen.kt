@@ -5,7 +5,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -15,14 +15,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material.icons.filled.SmartToy
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -30,7 +31,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -41,14 +44,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.ListItemDefaults
+import com.techfox.bananaprompt.ui.components.settings.GeminiSettingsBottomSheet
 import com.techfox.bananaprompt.ui.components.settings.RestoreBackupConfirmDialog
-import com.techfox.bananaprompt.ui.components.settings.SettingsGeminiCard
 import com.techfox.bananaprompt.ui.components.settings.SettingsSegmentedItem
 import com.techfox.bananaprompt.ui.viewmodel.SettingsViewModel
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     modifier: Modifier = Modifier,
@@ -56,6 +56,7 @@ fun SettingsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var showGeminiSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.toastEvent.collect { message ->
@@ -85,6 +86,19 @@ fun SettingsScreen(
         RestoreBackupConfirmDialog(
             onConfirm = { viewModel.confirmZipImport() },
             onDismiss = { viewModel.dismissImportDialog() }
+        )
+    }
+
+    if (showGeminiSheet) {
+        GeminiSettingsBottomSheet(
+            initialApiKey = uiState.geminiApiKey,
+            initialModelName = uiState.geminiModelName,
+            availableModels = uiState.availableModels,
+            isFetchingModels = uiState.isFetchingModels,
+            modelFetchError = uiState.modelFetchError,
+            onFetchModels = { key -> viewModel.fetchAvailableModels(key) },
+            onSave = { key, model -> viewModel.saveGeminiSettings(key, model) },
+            onDismiss = { showGeminiSheet = false }
         )
     }
 
@@ -176,12 +190,29 @@ fun SettingsScreen(
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(start = 16.dp, bottom = 8.dp)
             )
-            SettingsGeminiCard(
-                geminiApiKey = uiState.geminiApiKey,
-                onApiKeyChange = { viewModel.setGeminiApiKey(it) },
-                geminiModelName = uiState.geminiModelName,
-                onModelNameChange = { viewModel.setGeminiModelName(it) }
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                SettingsSegmentedItem(
+                    icon = Icons.Default.SmartToy,
+                    title = "Gemini AI",
+                    subtitle = if (uiState.geminiApiKey.isNotBlank()) {
+                        "${uiState.geminiModelName} • Key set"
+                    } else {
+                        "Configure API key and model"
+                    },
+                    containerColor = Color(0xFFD9BAFD),
+                    iconColor = Color(0xFF5629A4),
+                    index = 0,
+                    count = 1,
+                    onClick = { showGeminiSheet = true },
+                    trailingContent = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                )
+            }
             Spacer(modifier = Modifier.height(32.dp))
 
             // Section: Info

@@ -15,8 +15,8 @@ data class PromptEntity(
     @Id(assignable = true) var id: Long = 0,
     @Unique var uuid: String = "",
     var title: String = "",
-    /** "GEMINI" or "CHATGPT" */
-    var model: String = "GEMINI",
+    /** Stores [PromptModel.id] (e.g., "gemini", "chatgpt"; legacy uppercase values are also supported) */
+    var model: String = PromptModel.DEFAULT.id,
     var promptText: String = "",
     var previewImage: String = "",
     var ingredientImage: String = "",
@@ -30,7 +30,7 @@ data class PromptEntity(
     constructor(
         uuid: String,
         title: String,
-        model: String = "GEMINI",
+        model: String = PromptModel.DEFAULT.id,
         promptText: String,
         previewImage: String = "",
         ingredientImage: String = "",
@@ -87,11 +87,7 @@ data class IngredientEntity(
 fun PromptEntity.toPrompt(): Prompt = Prompt(
     id = this.uuid,
     title = this.title,
-    model = try {
-        PromptModel.valueOf(this.model)
-    } catch (_: Exception) {
-        PromptModel.GEMINI
-    },
+    model = PromptModel.fromId(this.model),
     promptText = this.promptText,
     previewImage = this.previewImage,
     ingredientImage = this.ingredientImage,
@@ -109,7 +105,7 @@ fun Prompt.toEntity(
     id = id,
     uuid = this.id,
     title = this.title,
-    model = this.model.name,
+    model = this.model.id,
     promptText = this.promptText,
     previewImage = this.previewImage,
     ingredientImage = this.ingredientImage,

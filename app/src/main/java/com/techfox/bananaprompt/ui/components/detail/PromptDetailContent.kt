@@ -1,8 +1,15 @@
 package com.techfox.bananaprompt.ui.components.detail
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.foundation.Image
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +26,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.techfox.bananaprompt.data.Prompt
+import com.techfox.bananaprompt.navigation.LocalIsDualPane
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import java.io.File
@@ -28,11 +36,11 @@ fun PromptDetailContent(
     currentPrompt: Prompt,
     imageModel: File?,
     onImageClick: () -> Unit,
-    animatedVisibilityScope: AnimatedVisibilityScope,
     isImageVisible: Boolean,
-    externalSharedScope: SharedTransitionScope,
+    isImageViewerVisible: Boolean,
+    externalSharedScope: SharedTransitionScope?,
     internalSharedScope: SharedTransitionScope,
-    externalAnimatedScope: AnimatedVisibilityScope,
+    externalAnimatedScope: AnimatedVisibilityScope?,
     modifier: Modifier = Modifier
 ) {
     val formattedJson = remember(currentPrompt.promptText) {
@@ -46,24 +54,49 @@ fun PromptDetailContent(
     }
 
     Column(modifier = modifier) {
-        if (imageModel != null && isImageVisible) {
-            with(internalSharedScope) {
-                AsyncImage(
-                    model = imageModel,
-                    contentDescription = currentPrompt.title,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .sharedElement(
-                            sharedContentState = rememberSharedContentState(key = "image-${currentPrompt.id}"),
-                            animatedVisibilityScope = animatedVisibilityScope
+        AnimatedVisibility(
+            visible = imageModel != null && isImageVisible,
+            enter = expandVertically(
+                animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
+            ) + fadeIn(animationSpec = tween(220)),
+            exit = shrinkVertically(
+                animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
+            ) + fadeOut(animationSpec = tween(180))
+        ) {
+            Column {
+                if (imageModel != null) {
+                    val imageShape = MaterialTheme.shapes.medium
+                    with(internalSharedScope) {
+                        AsyncImage(
+                            model = imageModel,
+                            contentDescription = currentPrompt.title,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .sharedElementWithCallerManagedVisibility(
+                                    sharedContentState = rememberSharedContentState(
+                                        key = "fullscreen-image-${currentPrompt.id}"
+                                    ),
+                                    visible = !isImageViewerVisible,
+                                    boundsTransform = { _, _ ->
+                                        spring(
+                                            dampingRatio = 0.84f,
+                                            stiffness = Spring.StiffnessMediumLow
+                                        )
+                                    },
+                                    clipInOverlayDuringTransition = OverlayClip(imageShape),
+                                    zIndexInOverlay = 2f
+                                )
+                                .clip(imageShape)
+                                .clickable(enabled = !isImageViewerVisible) { onImageClick() },
+                            contentScale = ContentScale.FillWidth
                         )
-                        .clip(MaterialTheme.shapes.medium)
-                        .clickable { onImageClick() },
-                    contentScale = ContentScale.FillWidth
-                )
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
             }
-            Spacer(modifier = Modifier.height(16.dp))
-        } else {
+        }
+
+        if (imageModel == null || !isImageVisible) {
             Spacer(modifier = Modifier.height(16.dp))
         }
 
@@ -73,20 +106,33 @@ fun PromptDetailContent(
             color = MaterialTheme.colorScheme.onBackground
         )
         Spacer(modifier = Modifier.height(8.dp))
+        val isDualPane = LocalIsDualPane.current
+        val activeSharedScope = if (!isDualPane) externalSharedScope else null
+        val activeAnimatedScope = if (!isDualPane) externalAnimatedScope else null
         SelectionContainer {
-            with(externalSharedScope) {
-                Text(
-                    text = formattedJson ?: currentPrompt.promptText,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier
-                        .sharedBounds(
-                            sharedContentState = rememberSharedContentState(key = "text-${currentPrompt.id}"),
-                            animatedVisibilityScope = externalAnimatedScope,
-                            resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillWidth)
-                        )
-                )
-            }
+            Text(
+                text = formattedJson ?: currentPrompt.promptText,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier
+                    .then(
+                        if (activeSharedScope != null && activeAnimatedScope != null) {
+                            with(activeSharedScope) {
+                                Modifier.sharedBounds(
+                                    sharedContentState = rememberSharedContentState(key = "text-${currentPrompt.id}"),
+                                    animatedVisibilityScope = activeAnimatedScope,
+                                    boundsTransform = { _, _ ->
+                                        spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow)
+                                    },
+                                    resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillWidth),
+                                    zIndexInOverlay = 2f
+                                )
+                            }
+                        } else {
+                            Modifier
+                        }
+                    )
+            )
         }
     }
 }
